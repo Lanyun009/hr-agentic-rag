@@ -107,6 +107,44 @@ def search_as_dicts(query: str, k: int = config.RETRIEVAL_K, doc_id: str | None 
     return [c.to_dict() for c in search(query, k=k, doc_id=doc_id)]
 
 
+def get_section_as_dicts(doc_id: str, section: str | None = None) -> list[dict]:
+    """Deterministic lookup of a known document's chunks, optionally filtered to a section
+    whose heading path contains `section` as a case-insensitive substring.
+
+    Unlike `search`, this isn't a similarity query — there's no meaningful "score" for an
+    exact lookup — so it returns plain chunk records (doc_id/title/section/snippet/text/
+    chunk_index) ordered by chunk_index, i.e. in document order. Used by the
+    get_policy_section MCP tool for "show me the exact text of section X" requests, as
+    opposed to search's "find the most relevant passage(s) for this question".
+    """
+    collection = _get_collection()
+    data = collection.get(where={"doc_id": doc_id})
+    ids = data.get("ids") or []
+    docs = data.get("documents") or []
+    metas = data.get("metadatas") or []
+
+    items: list[dict] = []
+    for i in range(len(ids)):
+        meta = metas[i] or {}
+        if section and section.strip():
+            if section.lower() not in (meta.get("section") or "").lower():
+                continue
+        items.append(
+            {
+                "doc_id": meta.get("doc_id", ""),
+                "title": meta.get("title", ""),
+                "section": meta.get("section", ""),
+                "snippet": meta.get("snippet", ""),
+                "text": docs[i] if i < len(docs) else "",
+                "source_path": meta.get("source_path", ""),
+                "format": meta.get("format", ""),
+                "chunk_index": meta.get("chunk_index", -1),
+            }
+        )
+    items.sort(key=lambda c: c["chunk_index"])
+    return items
+
+
 def _cli() -> None:
     import argparse
     import json

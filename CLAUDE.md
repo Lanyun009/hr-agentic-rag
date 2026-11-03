@@ -50,8 +50,8 @@ README.md, design-and-evaluation.md, ai-tooling.md, deployed.md
 - [ ] Graceful failure: MCP down, missing employee ID, weak evidence, ambiguous → ask to clarify
 - [ ] No irreversible actions: tickets/emails are mock and require explicit user confirmation
 ### MCP
-- [ ] ≥5 tools incl. ≥1 RAG tool and ≥1 mock-data tool. Planned: `search_policy_documents`, `get_policy_section`, `lookup_employee_profile`, `check_pto_balance`, `lookup_benefits_status`, `check_policy_compliance`, `create_mock_hr_ticket`, `draft_hr_email`
-- [ ] Documented: architecture, transport (stdio) and why, tool schemas, discovery/call flow
+- [x] ≥5 tools incl. ≥1 RAG tool and ≥1 mock-data tool. Built all 8: `search_policy_documents`, `get_policy_section`, `lookup_employee_profile`, `check_pto_balance`, `lookup_benefits_status`, `check_policy_compliance`, `create_mock_hr_ticket`, `draft_hr_email` — server in `mcp_server/` (stdio, MCPServer/mcp 2.x), client in `agent/mcp_client.py`, 41 tests (unit + subprocess discovery/call) passing
+- [ ] Documented: architecture, transport (stdio) and why, tool schemas, discovery/call flow — still needed in design-and-evaluation.md
 ### Web app
 - [ ] Chat UI; `POST /chat` → answer, citations, snippets, tool trace; `GET /health` → app + MCP status
 - [ ] Grader can reproduce 2 demo tasks (UI buttons + curl examples in README)

@@ -50,9 +50,35 @@ cp .env.example .env   # add GROQ_API_KEY
 Run `python -m rag.ingest --dry-run` to see per-document chunk counts without downloading
 the embedding model or writing an index (useful for quickly checking corpus changes).
 
+## MCP server & client (`mcp_server/`, `agent/mcp_client.py`)
+8 tools over **stdio** transport (the app launches the server as a subprocess; no network
+port, no auth to manage — appropriate since server and client always share a process tree).
+Built on the `mcp` Python SDK; the installed version resolved to 2.x, where `FastMCP` was
+renamed `MCPServer` (CLAUDE.md names FastMCP — same decorator-based pattern, newer class
+name; see `mcp_server/server.py`'s docstring).
+
+| Tool | Kind | Purpose |
+|---|---|---|
+| `search_policy_documents` | RAG | Semantic search over the policy corpus |
+| `get_policy_section` | RAG | Exact lookup of a known doc/section, in document order |
+| `lookup_employee_profile` | mock data | Employee record by `employee_id` |
+| `check_pto_balance` | mock data | PTO/sick balance, accrual, onboarding-eligibility |
+| `lookup_benefits_status` | mock data | Benefits enrollment record |
+| `check_policy_compliance` | rule engine | Deterministic eligibility checks (remote work, PTO request) against fixed policy thresholds |
+| `create_mock_hr_ticket` | mock, mutating | Appends to `mock_data/tickets.json` — refuses unless `confirmed=true` |
+| `draft_hr_email` | mock, drafting | Template-based draft text; never sends anything |
+
+Every tool returns a JSON object and never raises; a failure comes back as
+`{"error": <code>, "hint": <message>}`, including transport-level failures (server down) in
+`agent/mcp_client.py`, which normalizes those to the same shape.
+
+```bash
+python -m mcp_server.server          # run the server standalone (stdio) for manual testing
+```
+
 ## Run locally
 ```bash
-python -m rag.ingest          # build the Chroma index from corpus/ (~180 chunks, ~5-25s)
+python -m rag.ingest          # build the Chroma index from corpus/ (~230 chunks, ~5-25s)
 python -m rag.retrieve "How many weeks of parental leave do I get?"   # quick manual check
 uvicorn app.main:app --reload # http://localhost:8000
 ```
