@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Data Security &amp; Acceptable Use Policy</title>
+<meta name="doc_id" content="data-security-policy">
+<meta name="version" content="4.0">
+<meta name="effective_date" content="2026-01-01">
+<meta name="owner" content="Security &amp; People Operations">
+<meta name="applies_to" content="All employees and contractors of Northwind Labs">
+</head>
+<body>
+<h1>Data Security &amp; Acceptable Use Policy</h1>
+<p>This policy defines how Northwind Labs employees must handle company data, customer data,
+and company-issued systems, and what is considered acceptable use of those systems.</p>
+
+<h2>1. Data Classification</h2>
+<p>All Northwind Labs data falls into one of four classifications:</p>
+<ul>
+<li><strong>Public</strong>: approved for external release (marketing materials, published
+job postings).</li>
+<li><strong>Internal</strong>: company information not for external release but broadly
+accessible to employees (internal wikis, this policy corpus).</li>
+<li><strong>Confidential</strong>: sensitive business information restricted to a need-to-know
+basis (financials before public release, HR records, source code).</li>
+<li><strong>Restricted</strong>: the highest tier &mdash; customer personal data, payment data,
+and health information, subject to the strictest controls below.</li>
+</ul>
+
+<h2>2. Handling Customer and Employee Personal Data (Restricted)</h2>
+<h3>2.1 Storage</h3>
+<p>Restricted data may only be stored in approved systems (the production database, the
+approved CRM, and the HR system). It may never be copied to personal devices, personal cloud
+storage (personal Google Drive, Dropbox, iCloud), USB drives, or printed, except where a
+documented and approved business process requires it.</p>
+<h3>2.2 Sharing</h3>
+<p>Restricted data may be shared with another employee only on a need-to-know basis and never
+with external parties without a signed data processing agreement reviewed by Legal. Sharing
+restricted data over unencrypted channels (personal email, unencrypted chat) is prohibited.</p>
+<h3>2.3 Retention and Deletion</h3>
+<p>Employee records (including HR and payroll data) are retained for 7 years after separation
+to meet legal/tax obligations, then securely deleted. Customer data retention follows the
+specific customer contract and applicable privacy law (e.g., GDPR for UK/EU customers).</p>
+
+<h2>3. Device and Account Security</h2>
+<ul>
+<li>Company-issued laptops must have full-disk encryption, endpoint detection software, and
+automatic security updates enabled at all times &mdash; disabling these is a policy violation.</li>
+<li>Multi-factor authentication (MFA) is required for all company accounts (email, Slack, the
+HR system, source control, cloud infrastructure).</li>
+<li>Passwords must be unique per system and managed through the company password manager;
+password reuse across systems is prohibited.</li>
+<li>Screens must be locked when unattended, including in home offices (see Remote &amp;
+Hybrid Work Policy, Section 4, on dedicated workspace requirements).</li>
+</ul>
+
+<h2>4. Acceptable Use of Company Systems</h2>
+<p>Company systems (laptops, email, Slack, cloud accounts) are provided for business purposes.
+Limited, reasonable personal use (e.g., checking personal email during a break) is
+acceptable. The following are prohibited regardless of purpose:</p>
+<ul>
+<li>Installing unapproved software or browser extensions that request broad data access.</li>
+<li>Using company systems to access, download, or distribute illegal content.</li>
+<li>Running personal businesses, cryptocurrency mining, or other unrelated commercial activity
+on company systems.</li>
+<li>Connecting unapproved third-party AI tools to company data (pasting restricted or
+confidential data into a non-approved AI assistant is a policy violation; the internal HR
+assistant and other explicitly approved tools are exempt because they operate within
+Northwind Labs' security boundary).</li>
+</ul>
+
+<h2>5. Incident Reporting</h2>
+<p>Any suspected security incident &mdash; a lost or stolen device, a phishing email that was
+clicked, accidental sharing of restricted data, or unauthorized account access &mdash; must be
+reported to <code>security@northwindlabs.example</code> within <strong>1 hour</strong> of
+discovery. There is no penalty for prompt, good-faith reporting; delayed reporting that
+worsens an incident's impact may result in disciplinary action under the Code of Conduct
+Policy.</p>
+
+<h2>6. Third-Party and Vendor Access</h2>
+<p>Contractors and vendors needing system access must be provisioned through the standard
+IT request process with the minimum access required for their task (least privilege), and
+access is automatically reviewed every 90 days and removed when the engagement ends.</p>
+
+<h2>7. Remote Work Security Requirements</h2>
+<p>Employees working remotely or hybrid must connect to production systems only through the
+company VPN or zero-trust access tool, never over public Wi-Fi without the VPN enabled, and
+must use the private workspace described in the Remote &amp; Hybrid Work Policy to avoid
+visual or audible exposure of restricted data during calls.</p>
+
+<h2>8. Enforcement</h2>
+<p>Violations of this policy are addressed under the Code of Conduct &amp; Workplace Policy
+and may range from a documented coaching conversation for a first, low-severity, good-faith
+mistake, up to immediate termination for willful or repeated violations involving restricted
+data.</p>
+
+<h2>9. Worked Examples</h2>
+<p><strong>Example A &mdash; Restricted data on a personal device.</strong> Priya exports a
+spreadsheet of customer names and emails to her personal laptop to work on it over the
+weekend. This violates Section 2.1 (restricted data may not be copied to personal devices)
+regardless of her intent, and should be reported and remediated (delete the copy, confirm no
+further exposure) even though no external party saw it.</p>
+<p><strong>Example B &mdash; Phishing click reported promptly.</strong> Devon clicks a
+phishing link in an email, realizes it within minutes, and reports it to
+security@northwindlabs.example within the hour. Per Section 5, prompt good-faith reporting
+carries no penalty; IT resets his credentials and monitors his account as a precaution.</p>
+<p><strong>Example C &mdash; Pasting data into an unapproved AI tool.</strong> Jordan pastes a
+customer support ticket containing a customer's name and account details into a public AI
+chatbot that is not on the approved tools list, to help draft a reply. This violates Section
+4's prohibition on connecting unapproved third-party AI tools to restricted/confidential data
+&mdash; the internal HR assistant and other explicitly approved tools are the exception, not
+general-purpose public AI tools.</p>
+<p><strong>Example D &mdash; Vendor access review.</strong> A contractor's 6-month engagement
+ends, but IT doesn't receive the offboarding notice. Section 6's 90-day automatic access
+review would eventually catch the stale access, but the expected process is for the
+engagement owner to trigger removal immediately at contract end rather than relying on the
+periodic review as the primary control.</p>
+
+<h2>10. Frequently Asked Questions</h2>
+<p><strong>Q: Is HR data (like my own salary history) "Restricted" or "Confidential"?</strong><br>
+A: Employee HR records are called out specifically as an example of Confidential data in
+Section 1; the Restricted tier is reserved for customer personal data, payment data, and
+health information, which carry the strictest controls in Section 2.</p>
+<p><strong>Q: Can I use the same password for Slack and the HR system if I use a strong
+password?</strong><br>
+A: No. Section 3 requires unique passwords per system managed through the company password
+manager, regardless of password strength.</p>
+<p><strong>Q: What counts as "public Wi-Fi" I shouldn't use without the VPN?</strong><br>
+A: Any network you don't control the security of &mdash; coffee shops, airports, hotel
+Wi-Fi &mdash; per Section 7; your home network is expected to meet the dedicated-workspace
+and router security expectations described in the Remote &amp; Hybrid Work Policy rather than
+being treated as "public."</p>
+<p><strong>Q: If I report my own mistake immediately, can I still be disciplined?</strong><br>
+A: Section 8 distinguishes a first, low-severity, good-faith mistake (typically a documented
+coaching conversation) from willful or repeated violations involving restricted data
+(which can lead to termination). Prompt, honest reporting is treated as a mitigating factor,
+not an admission that guarantees punishment.</p>
+
+<h2>11. Edge Cases and Escalation Paths</h2>
+<ul>
+<li><strong>Restricted data needed for a legitimate ad-hoc analysis.</strong> An analyst needs
+to export a sample of restricted customer data to run a one-off statistical analysis not
+supported by existing dashboards. This requires a documented, approved business process per
+Section 2.1 — meaning sign-off from the data owner and Security before the export, with the
+export scoped to the minimum fields needed and deleted once the analysis is complete.</li>
+<li><strong>Contractor engagement extended past the access review.</strong> If a contractor's
+engagement is extended beyond the original end date used to provision their access, the
+engagement owner must proactively update the access record rather than waiting for the
+90-day review in Section 6 to catch an extension that was already known about.</li>
+<li><strong>Personal AI tool exception requests.</strong> An employee wants to use a
+non-approved AI coding assistant that would need source code access. Rather than using it
+unapproved, the correct path is to submit a request through the IT ticketing system (see
+Equipment & IT Asset Policy, Section 9) for security review and possible addition to the
+approved tools list.</li>
+<li><strong>Device lost while traveling internationally.</strong> A lost device while
+traveling abroad (including during an approved International Remote Work Exception) is
+reported the same way as a domestic loss — security@northwindlabs.example within 1 hour —
+with the added step of flagging the device's last known location and any border-crossing
+risk so Security can assess whether the device may have been tampered with before loss.</li>
+<li><strong>Disagreement about data classification.</strong> If an employee is unsure whether
+a specific document is Confidential or Restricted (Section 1), the default is to treat it at
+the higher classification until Security or the data owner confirms otherwise — when in
+doubt, apply the stricter handling rules.</li>
+</ul>
+
+<h2>12. Incident Response Procedure</h2>
+<p>This procedure governs any suspected security incident reported under Section 5
+(lost/stolen device, phishing, accidental data exposure, unauthorized access). It has five
+phases with named owners and timelines:</p>
+<h3>12.1 Phase 1 &mdash; Report (0&ndash;1 hour)</h3>
+<p>The employee reports to security@northwindlabs.example within 1 hour of discovery
+(Section 5). The on-call Security responder acknowledges the report within <strong>15
+minutes</strong> during business hours, or <strong>1 hour</strong> outside business hours,
+and opens an incident ticket.</p>
+<h3>12.2 Phase 2 &mdash; Contain (within 4 hours of acknowledgment)</h3>
+<p>Security takes immediate containment action appropriate to the incident type: remote
+lock/wipe for a lost device, credential reset and session revocation for a compromised
+account, or access revocation for a suspected unauthorized-access incident. Containment
+does not wait for full assessment to begin.</p>
+<h3>12.3 Phase 3 &mdash; Assess (within 2 business days)</h3>
+<p>Security determines the scope: what data classification was potentially exposed
+(Section 1), how many records or systems were involved, and whether the incident meets the
+threshold for external notification obligations (e.g., a data breach involving Restricted
+customer data under GDPR for UK/EU customers, or US state breach-notification laws).</p>
+<h3>12.4 Phase 4 &mdash; Notify (timeline depends on assessment)</h3>
+<p>If the assessment in Phase 3 confirms a notifiable breach, Legal and the affected
+customer(s) or regulator are notified within the legally required window for the
+applicable jurisdiction (for example, GDPR requires notifying the relevant supervisory
+authority within 72 hours of the organization becoming aware of a qualifying breach).
+Internal notification to the employee's manager and People Operations happens regardless of
+whether external notification is required, within 1 business day of the assessment
+concluding.</p>
+<h3>12.5 Phase 5 &mdash; Remediate and Review (within 10 business days of containment)</h3>
+<p>Security documents root cause, closes any exploited gap (e.g., a missing MFA
+enforcement, a misconfigured sharing permission), and holds a blameless post-incident
+review. Findings that point to a policy gap (rather than an individual's conduct) feed into
+the next policy revision; findings that point to a conduct issue are referred to the Code of
+Conduct &amp; Workplace Policy process per Section 8 of this policy.</p>
+
+<h2>13. Data Subject Access and Deletion Requests</h2>
+<p>When a customer, employee, or job candidate exercises a legal right to access or delete
+their personal data (e.g., under GDPR for UK/EU individuals, or an equivalent US state
+privacy law):</p>
+<ol>
+<li>Forward the request to privacy@northwindlabs.example immediately on receipt; do not
+attempt to fulfill it directly, since verification of the requester's identity and legal
+scoping must happen first.</li>
+<li>Legal verifies the requester's identity and the request's legal basis within
+<strong>5 business days</strong>.</li>
+<li>Once verified, the relevant system owners (HR system for employee data, CRM/production
+database for customer data) locate and export or delete the data within the jurisdiction's
+required window (commonly 30 days under GDPR, extendable once by a further 60 days for
+complex requests with notice to the requester).</li>
+<li>Deletion requests are checked against retention obligations (Section 2.3) &mdash;
+data under a legal hold or required retention period (e.g., tax records) is retained with an
+explanation provided to the requester rather than deleted outright.</li>
+</ol>
+
+<h2>14. Questions</h2>
+<p>Direct questions to security@northwindlabs.example. Report suspected incidents immediately
+rather than waiting for a response to a question.</p>
+</body>
+</html>

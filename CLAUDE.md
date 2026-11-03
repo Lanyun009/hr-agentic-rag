@@ -1,0 +1,94 @@
+# CLAUDE.md — HR Agentic RAG (Quantic "AI Engineering Techniques and Architectures" project)
+
+Read this first every session. It is the source of truth for scope and grading.
+
+## What we're building
+An agentic HR assistant for a fictional company (**"Northwind Labs"** — all data synthetic) that:
+1. Answers HR policy questions via **RAG** over a policy corpus, with citations (doc id, title, section, snippet).
+2. Runs **multi-step HR workflows** through an agent that discovers and calls tools **via MCP** (never direct function calls).
+3. Is deployed as a **single free-tier Render web service**, with CI/CD, evaluation, and design docs.
+
+## Stack (decided)
+- Python 3.11, FastAPI + simple HTML/JS chat UI (`app/static/`)
+- LLM: **Groq** free tier (tool-calling Llama model), configured via env vars (`GROQ_API_KEY`, `LLM_MODEL`)
+- Embeddings: local `sentence-transformers/all-MiniLM-L6-v2` (free, CPU, small)
+- Vector store: **Chroma** (persistent, built at deploy/startup from `corpus/`)
+- MCP: official `mcp` Python SDK (FastMCP). Server in `mcp_server/`, launched by the app as a **stdio subprocess**; agent uses the MCP client to `list_tools()` then `call_tool()`.
+- Agent: manual orchestration loop (no heavy framework) — easier to trace and justify.
+- Deploy: Render free web service (`render.yaml`); deploy only after GitHub Actions tests pass.
+
+## Repo layout (matches required submission structure)
+```
+app/            FastAPI app: /chat, /health, UI
+agent/          orchestrator, MCP client, trace model, guardrails, prompts
+mcp_server/     MCP server + tool definitions  (submission's "mcp/")
+rag/            ingestion (md + html [+ pdf]), chunking, embedding, retrieval
+corpus/         10–15 synthetic policy docs, 30–120 pages total, ≥2 formats
+mock_data/      employees, pto_balances, benefits, tickets (JSON/CSV, synthetic)
+evaluation/     eval set (20–30 items + gold), runner script, results/
+tests/          unit + smoke tests (app starts, MCP tool discovery/call)
+docs/           diagrams/assets
+README.md, design-and-evaluation.md, ai-tooling.md, deployed.md
+```
+
+## Hard requirements checklist (keep updated — tick as done)
+### Environment
+- [ ] venv + `requirements.txt`; README covers setup, local run, deploy, eval
+- [ ] Fixed seeds (deterministic chunking, eval sampling); secrets only from env (`.env` git-ignored)
+### Corpus & indexing
+- [x] 5–20 docs, 30–120 pages: PTO, holidays, remote work, expenses, data security, benefits, onboarding, equipment, leave, conduct — 10 docs, ~18.4k words (~37-53 pages depending on density; ~46 at a middle estimate), incl. procedures/appeals/escalation detail
+- [x] Parse ≥2 formats (markdown + HTML; PDF optional) — 6 markdown, 4 HTML
+- [x] Justified chunking (heading-aware + token cap w/ overlap); metadata: doc_id, title, section, snippet — `rag/chunking.py`, 233 chunks, all ≤180 tokens
+### RAG
+- [ ] Top-k retrieval (+ optional filter/rewrite/rerank); inject chunks + metadata into prompt
+- [ ] Cited answers with snippets; guardrails: refuse out-of-corpus, limit unsupported claims, separate policy facts vs recommendations
+- [ ] ≥1 multi-document question
+### Agent
+- [ ] Interprets intent, decides RAG-only vs tools, calls MCP tools, synthesizes answer
+- [ ] ≥2 multi-step workflows (planned: **Remote work eligibility**, **PTO request guidance**; stretch: expense compliance, HR case triage)
+- [ ] Visible operational trace: tools, args, outputs, sources, answer basis, escalation decision (no chain-of-thought)
+- [ ] Graceful failure: MCP down, missing employee ID, weak evidence, ambiguous → ask to clarify
+- [ ] No irreversible actions: tickets/emails are mock and require explicit user confirmation
+### MCP
+- [ ] ≥5 tools incl. ≥1 RAG tool and ≥1 mock-data tool. Planned: `search_policy_documents`, `get_policy_section`, `lookup_employee_profile`, `check_pto_balance`, `lookup_benefits_status`, `check_policy_compliance`, `create_mock_hr_ticket`, `draft_hr_email`
+- [ ] Documented: architecture, transport (stdio) and why, tool schemas, discovery/call flow
+### Web app
+- [ ] Chat UI; `POST /chat` → answer, citations, snippets, tool trace; `GET /health` → app + MCP status
+- [ ] Grader can reproduce 2 demo tasks (UI buttons + curl examples in README)
+### Deploy
+- [ ] Render free tier, shareable URL, env vars documented, cold-start behavior documented
+### CI/CD
+- [ ] GitHub Actions on push/PR: install, import/start check, tests (incl. app-start test + MCP discovery/call test); deploy only if green
+### Evaluation
+- [ ] 20–30 items: simple, multi-doc, tool-requiring, ambiguous, out-of-scope — with gold answers
+- [ ] Answer quality: groundedness, citation accuracy (+ partial match)
+- [ ] Agent: tool-selection accuracy, workflow completion, clarification/escalation accuracy, action-safety pass rate
+- [ ] Latency p50/p95 over 10–20 queries; cold vs warm
+- [ ] ≥1 ablation (e.g., k=3 vs 5 vs 8, or chunk size)
+### Docs & submission
+- [ ] design-and-evaluation.md, ai-tooling.md, deployed.md, architecture diagram, demo-task tool-call sequences
+- [ ] Repo shared with GitHub user `quantic-grader`; deployed URL in README
+- [ ] Demo video 7–10 min (all members on camera + ID)
+
+## Conventions
+- Never commit secrets. All config via env (see `.env.example`).
+- Every tool returns structured JSON; errors return `{"error": ..., "hint": ...}` instead of raising.
+- Keep corpus and data small enough for Render free tier (512 MB RAM).
+- Log notable AI-assisted work in `ai-tooling.md` as we go (required deliverable).
+- Team: may be solo or 2–3 people — keep contributor info in README "Team" section only.
+
+## Schedule (solo, deadline Sun 2026-11-15; target done Sat 11-14, 11-15 is buffer)
+| Dates | Focus | Done when |
+|---|---|---|
+| Mon 11-2 → Wed 11-4 | Corpus (~10 docs, md + html), mock_data, RAG ingestion/chunking/retrieval, citations, guardrails | Local CLI answers cited policy questions |
+| Thu 11-5 → Sat 11-7 | MCP server (8 tools) + MCP client, agent loop, workflow 1 (remote work eligibility) | Workflow 1 runs end-to-end via MCP with a trace |
+| Sun 11-8 | Workflow 2 (PTO request guidance), failure handling, mock-action confirmation | Both workflows work locally |
+| Mon 11-9 | FastAPI /chat + /health, chat UI, **first Render deploy** | Public URL works (even if rough) |
+| Tue 11-10 | Tests (app start + MCP discovery/call), GitHub Actions, deploy-on-green | CI green on push |
+| Wed 11-11 → Thu 11-12 | Eval set (20-30 items + gold), runner, metrics, latency p50/p95, one ablation | Results saved in evaluation/results/ |
+| Fri 11-13 | design-and-evaluation.md, ai-tooling.md, deployed.md, architecture diagram; rehearse demo | All required files in repo |
+| Sat 11-14 | Record demo (7-10 min), share repo with `quantic-grader`, final checks | Submission ready |
+| Sun 11-15 | Buffer + submit (repo link + video link) | Submitted |
+
+Rules of thumb: deploy early (11-9), keep each day's work demoable, and log AI-tooling notes in ai-tooling.md as we go.
+- Progress: see PROGRESS.md (update after each session)

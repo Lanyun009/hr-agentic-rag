@@ -1,0 +1,41 @@
+{
+  "_comment": "Mock HR ticket store for Northwind Labs. New tickets are appended at runtime by the create_mock_hr_ticket MCP tool, only after explicit user confirmation (no irreversible actions without confirmation, per CLAUDE.md). The two seed records below are historical examples showing the schema; they are already resolved and are not live actions.",
+  "_schema": {
+    "ticket_id": "string, format TICKET-####",
+    "employee_id": "string, references mock_data/employees.json",
+    "category": "one of: pto_exception, benefits_change, equipment_issue, remote_work_request, leave_of_absence, conduct_concern, general_hr_question",
+    "subject": "short string",
+    "description": "free text",
+    "status": "one of: open, in_progress, resolved, closed",
+    "created_by": "one of: employee, hr_assistant (always on behalf of a named employee and only after explicit confirmation)",
+    "created_at": "ISO 8601 timestamp",
+    "resolved_at": "ISO 8601 timestamp or null",
+    "confirmed_by_user": "boolean, must be true for any ticket created by hr_assistant"
+  },
+  "tickets": [
+    {
+      "ticket_id": "TICKET-0001",
+      "employee_id": "EMP-1007",
+      "category": "equipment_issue",
+      "subject": "Second equipment damage incident - monitor",
+      "description": "Dropped and cracked a monitor; this is the second incident within 12 months (first was a laptop coffee spill 8 months prior). Per Equipment & IT Asset Policy Section 4, manager approved 50% cost-share for replacement.",
+      "status": "resolved",
+      "created_by": "employee",
+      "created_at": "2026-09-18T14:22:00-05:00",
+      "resolved_at": "2026-09-25T09:10:00-05:00",
+      "confirmed_by_user": true
+    },
+    {
+      "ticket_id": "TICKET-0002",
+      "employee_id": "EMP-1006",
+      "category": "benefits_change",
+      "subject": "Qualifying life event - special enrollment request",
+      "description": "Requesting a special enrollment window to add a spouse to Bupa private medical coverage following marriage. Marriage certificate provided as documentation within the 30-day window per Benefits Guide Section 1.",
+      "status": "resolved",
+      "created_by": "hr_assistant",
+      "created_at": "2026-10-02T11:05:00+01:00",
+      "resolved_at": "2026-10-09T16:40:00+01:00",
+      "confirmed_by_user": true
+    }
+  ]
+}
