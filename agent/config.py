@@ -1,0 +1,43 @@
+"""Configuration for the agent layer (LLM + orchestration guardrails), loaded from env.
+
+Everything the orchestrator needs to decide "answer / ask / refuse" is a number here, so the
+thresholds can be tuned (and ablated in evaluation/) without touching code. See .env.example.
+"""
+from __future__ import annotations
+
+import os
+
+from dotenv import load_dotenv
+
+load_dotenv()
+
+# --- LLM (Groq, OpenAI-compatible tool-calling API) ------------------------------------------
+GROQ_API_KEY: str = os.getenv("GROQ_API_KEY", "")
+LLM_MODEL: str = os.getenv("LLM_MODEL", "llama-3.3-70b-versatile")
+LLM_TEMPERATURE: float = float(os.getenv("LLM_TEMPERATURE", "0"))
+LLM_MAX_TOKENS: int = int(os.getenv("LLM_MAX_TOKENS", "1024"))
+LLM_TIMEOUT_SECONDS: float = float(os.getenv("LLM_TIMEOUT_SECONDS", "60"))
+LLM_MAX_RETRIES: int = int(os.getenv("LLM_MAX_RETRIES", "2"))
+
+# --- Retrieval guardrails -------------------------------------------------------------------
+# Cosine similarity (MiniLM, normalized) of the *best* retrieved chunk. Below REFUSE the
+# question is treated as out-of-corpus and refused without calling the LLM to synthesize an
+# answer; between REFUSE and WEAK the answer is produced but flagged as weakly supported and
+# the trace recommends confirming with People Operations. Calibrated against rag/retrieve.py:
+# in-corpus policy questions score ~0.45-0.75, clearly off-topic ones <0.3 (see
+# tests/test_rag_retrieval.py).
+RETRIEVAL_SCORE_REFUSE: float = float(os.getenv("RETRIEVAL_SCORE_REFUSE", "0.35"))
+RETRIEVAL_SCORE_WEAK: float = float(os.getenv("RETRIEVAL_SCORE_WEAK", "0.45"))
+RETRIEVAL_K: int = int(os.getenv("RETRIEVAL_K", "5"))
+
+# --- Agent loop ------------------------------------------------------------------------------
+# Hard cap on tool-calling rounds per user turn (each round = one LLM call that may request
+# one or more tools). Workflow 1 needs 2-3 rounds; the cap is a runaway guard, not a budget.
+MAX_TOOL_ROUNDS: int = int(os.getenv("MAX_TOOL_ROUNDS", "6"))
+# How much of each tool's raw JSON output is fed back to the model (chars). Keeps every turn
+# well inside Groq's free-tier tokens-per-minute budget; the full output still goes in the trace.
+TOOL_OUTPUT_MAX_CHARS: int = int(os.getenv("TOOL_OUTPUT_MAX_CHARS", "6000"))
+# How many prior conversation turns (user+assistant pairs) are replayed to the model.
+HISTORY_MAX_TURNS: int = int(os.getenv("HISTORY_MAX_TURNS", "6"))
+
+SEED: int = int(os.getenv("SEED", "42"))

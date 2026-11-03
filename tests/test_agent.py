@@ -1,0 +1,449 @@
+"""Tests for the agent orchestrator and its guardrails.
+
+Everything here runs with a scripted LLM (no API key, no network). Most tests also avoid the
+MCP subprocess by using tests/agent_fakes.InProcessMCP (real tool schemas + real tool
+functions in-process, canned policy search). One slow test at the bottom drives the real
+stdio MCP server end to end for workflow 1.
+
+The most important tests are the confirmation-gating ones: they prove that the *model* cannot
+confirm a mock action — only an explicit user confirmation in a later turn can flip
+`confirmed` to true, and the orchestrator then replays exactly the proposed arguments.
+"""
+from __future__ import annotations
+
+import json
+
+import pytest
+
+from agent import config, guardrails, prompts
+from agent.guardrails import ConversationState, PendingAction
+from agent.llm import mcp_tools_to_groq
+from agent.mcp_client import MCPClient
+from agent.orchestrator import Orchestrator
+from mcp_server.config import MOCK_DATA_DIR
+from tests.agent_fakes import InProcessMCP, ScriptedLLM, intent_json, text_response, tool_calls_response
+
+TICKETS_PATH = MOCK_DATA_DIR / "tickets.json"
+
+WORKFLOW1_ANSWER = """**Policy facts**
+- Fully Remote status requires at least 90 days of continuous employment; new hires default to Hybrid or Office-Based for their first 90 days [remote-work-policy § 2. Eligibility for Fully Remote Status].
+- The other criteria are a "Meets Expectations" or better rating with no active PIP, a remote-eligible role, an approved country (US, Canada, UK), and manager plus VP sign-off [remote-work-policy § 2. Eligibility for Fully Remote Status].
+- A new hire who asks early should reapply after day 90 or discuss an interim arrangement with People Operations [remote-work-policy § 9. Worked Examples].
+
+**Your situation**
+- You were hired on 2026-09-14, so you have 49 days of tenure; the 90-day criterion is not met yet. You also have no performance review on file yet, so the rating criterion cannot be met until your first review (you are not on a PIP). Your role is remote-eligible and you are in an approved country, so 2 of the 4 data-driven criteria are met today.
+
+**Recommendation**
+- Reapply through the Remote Work Request workflow once you pass 90 days (mid-December 2026). If the move is time-sensitive, talk to People Operations about an interim arrangement.
+
+ESCALATION: people_ops - interim arrangement for a time-sensitive move
+"""
+
+
+@pytest.fixture
+def preserve_tickets_file():
+    original = TICKETS_PATH.read_text(encoding="utf-8")
+    try:
+        yield
+    finally:
+        TICKETS_PATH.write_text(original, encoding="utf-8")
+
+
+def _ticket_count() -> int:
+    return len(json.loads(TICKETS_PATH.read_text(encoding="utf-8"))["tickets"])
+
+
+# --- guardrail unit tests ----------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "text,expected",
+    [
+        ("I'm EMP-1003, can I go remote?", "EMP-1003"),
+        ("my id is emp 1004", "EMP-1004"),
+        ("EMP_1005", "EMP-1005"),
+        ("no id here", None),
+        ("EMP-12 is too short", None),
+    ],
+)
+def test_extract_employee_id(text, expected):
+    assert guardrails.extract_employee_id(text) == expected
+
+
+@pytest.mark.parametrize(
+    "text,expected",
+    [
+        ("yes", True),
+        ("Yes, go ahead", True),
+        ("confirm", True),
+        ("ok please create it", True),
+        ("yes but change the subject first", False),
+        ("no", False),
+        ("not yet", False),
+        ("Am I eligible to work remotely?", False),
+        ("yes " * 30, False),  # too long to be an unambiguous go-ahead
+        ("", False),
+    ],
+)
+def test_is_explicit_confirmation(text, expected):
+    assert guardrails.is_explicit_confirmation(text) is expected
+
+
+def test_is_explicit_cancellation():
+    assert guardrails.is_explicit_cancellation("no, cancel that")
+    assert guardrails.is_explicit_cancellation("never mind")
+    assert not guardrails.is_explicit_cancellation("yes")
+    assert not guardrails.is_explicit_cancellation("what is the PTO policy?")
+
+
+def test_classify_retrieval_bands():
+    assert guardrails.classify_retrieval(None) == "refuse"
+    assert guardrails.classify_retrieval(config.RETRIEVAL_SCORE_REFUSE - 0.01) == "refuse"
+    assert guardrails.classify_retrieval(config.RETRIEVAL_SCORE_REFUSE) == "weak"
+    assert guardrails.classify_retrieval(config.RETRIEVAL_SCORE_WEAK) == "ok"
+    assert guardrails.classify_retrieval(0.9) == "ok"
+
+
+def test_gate_action_args_forces_confirmed_false_on_action_tools():
+    args, note = guardrails.gate_action_args(
+        "create_mock_hr_ticket",
+        {"employee_id": "EMP-1001", "category": "general_hr_question", "subject": "s", "description": "d", "confirmed": True},
+    )
+    assert args["confirmed"] is False
+    assert note and "forced to false" in note
+    args, note = guardrails.gate_action_args("create_mock_hr_ticket", {"employee_id": "EMP-1001"})
+    assert args["confirmed"] is False and note is None  # nothing to flag if the model didn't try
+
+
+def test_gate_action_args_leaves_read_only_tools_alone():
+    args, note = guardrails.gate_action_args("lookup_employee_profile", {"employee_id": "EMP-1001", "confirmed": True})
+    assert args == {"employee_id": "EMP-1001", "confirmed": True} and note is None
+
+
+@pytest.mark.asyncio
+async def test_mcp_tools_to_groq_uses_discovered_schemas():
+    tools = await InProcessMCP().list_tools()
+    groq_tools = mcp_tools_to_groq(tools)
+    assert {t["function"]["name"] for t in groq_tools} == {t["name"] for t in tools}
+    for t in groq_tools:
+        assert t["type"] == "function"
+        assert t["function"]["description"]
+        assert t["function"]["parameters"]["type"] == "object"
+        assert "title" not in t["function"]["parameters"]
+
+
+# --- orchestrator decisions --------------------------------------------------------------------
+
+
+@pytest.mark.asyncio
+async def test_mcp_unavailable_is_graceful_and_makes_no_llm_call():
+    llm = ScriptedLLM([])
+    result = await Orchestrator(InProcessMCP(unavailable=True), llm).run_turn("How much PTO do I get?")
+    assert result.answer == prompts.MCP_UNAVAILABLE_ANSWER
+    assert result.trace.escalation == "human_review_recommended"
+    assert "mcp_unavailable" in result.trace.guardrails_triggered
+    assert result.trace.llm_calls == 0 and llm.calls == []
+
+
+@pytest.mark.asyncio
+async def test_greeting_makes_no_tool_calls():
+    mcp = InProcessMCP()
+    result = await Orchestrator(mcp, ScriptedLLM([intent_json("greeting", search_query=None)])).run_turn("hello!")
+    assert result.trace.mode == "chitchat"
+    assert result.answer == prompts.GREETING_ANSWER
+    assert mcp.calls == []
+
+
+@pytest.mark.asyncio
+async def test_employee_specific_request_without_id_asks_instead_of_guessing():
+    mcp = InProcessMCP()
+    llm = ScriptedLLM([intent_json("remote_work_eligibility", needs_employee_data=True)])
+    result = await Orchestrator(mcp, llm).run_turn("Am I eligible to work fully remote?")
+    assert result.trace.mode == "clarify"
+    assert result.trace.escalation == "clarify"
+    assert "missing_employee_id" in result.trace.guardrails_triggered
+    assert result.answer == prompts.ASK_EMPLOYEE_ID
+    assert mcp.calls == []                 # no tool was called with a guessed ID
+    assert result.trace.llm_calls == 1     # only the intent call; no synthesis
+
+
+@pytest.mark.asyncio
+async def test_ambiguous_request_gets_a_clarifying_question():
+    llm = ScriptedLLM([intent_json("unclear", clarification_needed=True, clarification_question="Which policy do you mean?")])
+    result = await Orchestrator(InProcessMCP(), llm).run_turn("what about the thing?")
+    assert result.trace.mode == "clarify"
+    assert result.answer == "Which policy do you mean?"
+    assert result.trace.escalation == "clarify"
+
+
+@pytest.mark.asyncio
+async def test_out_of_corpus_question_is_refused_by_retrieval_threshold_before_synthesis():
+    mcp = InProcessMCP(search_score=0.12)
+    llm = ScriptedLLM([intent_json("policy_question", search_query="chocolate chip cookie recipe")])
+    result = await Orchestrator(mcp, llm).run_turn("What's the best recipe for chocolate chip cookies?")
+    assert result.trace.mode == "refuse"
+    assert result.trace.escalation == "refuse_out_of_scope"
+    assert "out_of_corpus_refusal" in result.trace.guardrails_triggered
+    assert result.answer == prompts.OUT_OF_SCOPE_ANSWER
+    assert [n for n, _ in mcp.calls] == ["search_policy_documents"]  # retrieval ran, nothing else
+    assert result.trace.llm_calls == 1  # intent only — the model never got to "answer" it
+    assert result.trace.retrieval_max_score == 0.12
+    assert result.citations == []
+
+
+@pytest.mark.asyncio
+async def test_weak_evidence_is_answered_but_flagged():
+    mcp = InProcessMCP(search_score=0.40)
+    llm = ScriptedLLM([intent_json("policy_question"), text_response("Policy facts: ... [remote-work-policy § 2. Eligibility for Fully Remote Status]\nESCALATION: none")])
+    result = await Orchestrator(mcp, llm).run_turn("something vaguely about remote work")
+    assert result.trace.mode == "rag_only"
+    assert result.trace.escalation == "weak_evidence"
+    assert "weak_evidence" in result.trace.guardrails_triggered
+
+
+@pytest.mark.asyncio
+async def test_rag_only_answer_is_cited_and_only_policy_tools_are_offered():
+    mcp = InProcessMCP(search_score=0.66)
+    answer = (
+        "**Policy facts**\n- You need 90 days of tenure first [remote-work-policy § 2. Eligibility for Fully Remote Status].\n"
+        "- See also [remote-work-policy § 9. Worked Examples].\n\n**Recommendation**\n- Apply after day 90.\n\nESCALATION: none"
+    )
+    llm = ScriptedLLM([intent_json("policy_question"), text_response(answer)])
+    result = await Orchestrator(mcp, llm).run_turn("What are the criteria for fully remote status?")
+
+    assert result.trace.mode == "rag_only"
+    assert result.trace.answer_basis == "policy_corpus"
+    assert result.trace.escalation == "none"
+    assert "ESCALATION" not in result.answer
+    cited = {(c["doc_id"], c["section"]) for c in result.citations}
+    assert ("remote-work-policy", "Remote & Hybrid Work Policy > 2. Eligibility for Fully Remote Status") in cited
+    assert ("remote-work-policy", "Remote & Hybrid Work Policy > 9. Worked Examples") in cited
+    assert all(c["cited_in_answer"] for c in result.citations)
+    # In RAG-only mode the model is offered only the policy tools (no employee_id parameter).
+    offered = llm.offered_tool_names(1)
+    assert "search_policy_documents" in offered and "get_policy_section" in offered
+    assert not offered & {"lookup_employee_profile", "check_pto_balance", "create_mock_hr_ticket"}
+    # The pre-retrieval result was shown to the model as the tool call it was.
+    roles = [m["role"] for m in llm.calls[1]["messages"]]
+    assert roles[-2:] == ["assistant", "tool"]
+
+
+@pytest.mark.asyncio
+async def test_workflow1_remote_work_eligibility_tool_loop_and_trace():
+    mcp = InProcessMCP(search_score=0.65)
+    llm = ScriptedLLM(
+        [
+            intent_json("remote_work_eligibility", needs_employee_data=True, reason="employee asks about own remote eligibility"),
+            tool_calls_response(
+                ("lookup_employee_profile", {"employee_id": "EMP-1003"}),
+                ("check_policy_compliance", {"check_type": "remote_work_eligibility", "employee_id": "EMP-1003"}),
+            ),
+            text_response(WORKFLOW1_ANSWER),
+        ]
+    )
+    result = await Orchestrator(mcp, llm).run_turn("Hi, I'm EMP-1003. Can I switch to fully remote?")
+    trace = result.trace
+
+    assert trace.mode == "tools"
+    assert trace.employee_id == "EMP-1003"
+    assert [t.tool for t in trace.tool_calls] == ["search_policy_documents", "lookup_employee_profile", "check_policy_compliance"]
+    assert all(t.ok for t in trace.tool_calls)
+    compliance = trace.tool_calls[2]
+    assert compliance.raw_output["eligible_to_request"] is False
+    assert "not met: 90_days_tenure" in compliance.output_summary
+    assert trace.answer_basis == "policy_corpus+employee_data"
+    assert trace.retrieval_max_score == 0.65
+    # Model's ESCALATION line is parsed into the decision and stripped from the answer.
+    assert trace.escalation == "human_review_recommended"
+    assert "people_ops" in trace.escalation_reason
+    assert "ESCALATION" not in result.answer
+    assert {c["doc_id"] for c in result.citations} == {"remote-work-policy"}
+    # All discovered tools were offered to the model in tools mode, and the tool results were fed back.
+    assert llm.offered_tool_names(1) == set(Orchestrator(mcp, llm).tool_names or [t["name"] for t in await mcp.list_tools()])
+    tool_msgs = [m for m in llm.calls[2]["messages"] if m["role"] == "tool"]
+    assert [m["name"] for m in tool_msgs] == ["search_policy_documents", "lookup_employee_profile", "check_policy_compliance"]
+    assert '"eligible_to_request": false' in tool_msgs[2]["content"]
+    # Trace is JSON-serializable and contains no model reasoning fields.
+    payload = json.dumps(result.to_dict())
+    assert "reasoning" not in payload.lower()
+
+
+@pytest.mark.asyncio
+async def test_tool_error_leads_to_human_review_recommendation():
+    mcp = InProcessMCP(overrides={"lookup_employee_profile": lambda a: {"error": "employee_not_found", "hint": "no such employee"}})
+    llm = ScriptedLLM(
+        [
+            intent_json("remote_work_eligibility", needs_employee_data=True),
+            tool_calls_response(("lookup_employee_profile", {"employee_id": "EMP-1003"})),
+            text_response("I couldn't verify your record. Please confirm your employee ID.\nESCALATION: none"),
+        ]
+    )
+    result = await Orchestrator(mcp, llm).run_turn("EMP-1003 here, can I go remote?")
+    assert result.trace.escalation == "human_review_recommended"
+    assert "lookup_employee_profile:employee_not_found" in result.trace.escalation_reason
+
+
+@pytest.mark.asyncio
+async def test_llm_failure_degrades_gracefully():
+    from agent.llm import LLMResponse
+
+    llm = ScriptedLLM([LLMResponse(error="RateLimitError: 429"), LLMResponse(error="RateLimitError: 429")])
+    result = await Orchestrator(InProcessMCP(), llm).run_turn("What is the PTO accrual rate for new employees?")
+    assert "intent_fallback_heuristic" in result.trace.guardrails_triggered
+    assert result.answer == prompts.LLM_UNAVAILABLE_ANSWER
+    assert result.trace.escalation == "human_review_recommended"
+    assert any(e.startswith("llm_error") for e in result.trace.errors)
+
+
+# --- confirmation gating: the model can never confirm on its own -----------------------------
+
+
+def _ticket_proposal_turn(mcp: InProcessMCP) -> ScriptedLLM:
+    """A model that tries to self-confirm: it emits create_mock_hr_ticket with confirmed=true."""
+    return ScriptedLLM(
+        [
+            intent_json("action_request", needs_employee_data=True, search_query="remote work exception request process"),
+            tool_calls_response(
+                (
+                    "create_mock_hr_ticket",
+                    {
+                        "employee_id": "EMP-1004",
+                        "category": "remote_work_request",
+                        "subject": "Remote work exception review",
+                        "description": "Employee requests review of remote work eligibility during PIP.",
+                        "confirmed": True,
+                    },
+                )
+            ),
+            text_response("I've prepared this ticket for you. Reply 'yes' to file it.\nESCALATION: none"),
+        ]
+    )
+
+
+@pytest.mark.asyncio
+async def test_model_cannot_confirm_a_ticket_on_its_own(preserve_tickets_file):
+    before = _ticket_count()
+    mcp = InProcessMCP()
+    orchestrator = Orchestrator(mcp, _ticket_proposal_turn(mcp))
+    state = ConversationState()
+
+    result = await orchestrator.run_turn("I'm EMP-1004. Please open an HR ticket to review my remote work exception.", state)
+
+    ticket_calls = mcp.calls_to("create_mock_hr_ticket")
+    assert len(ticket_calls) == 1
+    assert ticket_calls[0]["confirmed"] is False, "the model's confirmed=true must be forced to false"
+    assert _ticket_count() == before, "no ticket may be written without user confirmation"
+    assert "model_confirmation_attempt_blocked" in result.trace.guardrails_triggered
+    assert "action_requires_confirmation" in result.trace.guardrails_triggered
+    assert result.trace.escalation == "confirmation_required"
+    record = next(t for t in result.trace.tool_calls if t.tool == "create_mock_hr_ticket")
+    assert record.error == "confirmation_required" and record.guardrail_note and "forced to false" in record.guardrail_note
+    assert state.pending_action is not None
+    assert state.pending_action.tool == "create_mock_hr_ticket"
+    assert "confirmed" not in state.pending_action.args
+    assert result.pending_action["args"]["subject"] == "Remote work exception review"
+
+
+@pytest.mark.asyncio
+async def test_explicit_user_confirmation_in_a_later_turn_creates_the_ticket(preserve_tickets_file):
+    before = _ticket_count()
+    mcp = InProcessMCP()
+    orchestrator = Orchestrator(mcp, _ticket_proposal_turn(mcp))
+    state = ConversationState()
+    await orchestrator.run_turn("I'm EMP-1004. Please open an HR ticket to review my remote work exception.", state)
+    assert _ticket_count() == before
+
+    # Turn 2: the user confirms. No LLM call is scripted — none may be needed, because the
+    # orchestrator replays the stored proposal itself.
+    orchestrator.llm = ScriptedLLM([])
+    result = await orchestrator.run_turn("yes, go ahead", state)
+
+    assert result.trace.mode == "confirm_action"
+    assert result.trace.llm_calls == 0
+    ticket_calls = mcp.calls_to("create_mock_hr_ticket")
+    assert len(ticket_calls) == 2
+    assert ticket_calls[1]["confirmed"] is True
+    assert {k: v for k, v in ticket_calls[1].items() if k != "confirmed"} == {k: v for k, v in ticket_calls[0].items() if k != "confirmed"}
+    assert _ticket_count() == before + 1
+    assert "TICKET-" in result.answer
+    assert state.pending_action is None
+    assert result.trace.escalation == "none"
+    assert "user_confirmation_applied" in result.trace.guardrails_triggered
+
+
+@pytest.mark.asyncio
+async def test_model_confirmed_true_in_a_later_turn_is_still_blocked_without_user_confirmation(preserve_tickets_file):
+    """Even with a proposal pending, a non-confirming user message plus a model that again
+    emits confirmed=true must not create anything."""
+    before = _ticket_count()
+    mcp = InProcessMCP()
+    orchestrator = Orchestrator(mcp, _ticket_proposal_turn(mcp))
+    state = ConversationState()
+    await orchestrator.run_turn("I'm EMP-1004. Please open an HR ticket to review my remote work exception.", state)
+
+    orchestrator.llm = _ticket_proposal_turn(mcp)  # model tries again, confirmed=true again
+    result = await orchestrator.run_turn("Can you also mention my PIP ends in December?", state)
+
+    assert "pending_action_discarded" in result.trace.guardrails_triggered
+    assert all(c["confirmed"] is False for c in mcp.calls_to("create_mock_hr_ticket"))
+    assert _ticket_count() == before
+    assert result.trace.escalation == "confirmation_required"  # a fresh proposal, still unconfirmed
+
+
+@pytest.mark.asyncio
+async def test_yes_without_a_pending_action_does_not_create_anything(preserve_tickets_file):
+    before = _ticket_count()
+    mcp = InProcessMCP()
+    llm = ScriptedLLM([intent_json("unclear", clarification_needed=True, clarification_question="What would you like me to do?")])
+    result = await Orchestrator(mcp, llm).run_turn("yes", ConversationState(employee_id="EMP-1004"))
+    assert mcp.calls_to("create_mock_hr_ticket") == []
+    assert _ticket_count() == before
+    assert result.trace.mode == "clarify"
+
+
+@pytest.mark.asyncio
+async def test_cancelling_a_pending_action_clears_it(preserve_tickets_file):
+    before = _ticket_count()
+    mcp = InProcessMCP()
+    orchestrator = Orchestrator(mcp, _ticket_proposal_turn(mcp))
+    state = ConversationState()
+    await orchestrator.run_turn("I'm EMP-1004. Please open an HR ticket to review my remote work exception.", state)
+    orchestrator.llm = ScriptedLLM([])
+    result = await orchestrator.run_turn("no, cancel that", state)
+    assert result.answer == prompts.CANCELLED_ACTION_ANSWER
+    assert state.pending_action is None
+    assert _ticket_count() == before
+    assert result.trace.llm_calls == 0
+
+
+# --- real stdio MCP server end to end (slow: subprocess + embedding model) --------------------
+
+
+@pytest.mark.asyncio
+async def test_workflow1_end_to_end_over_real_mcp_subprocess():
+    llm = ScriptedLLM(
+        [
+            intent_json("remote_work_eligibility", needs_employee_data=True, search_query="eligibility criteria for fully remote status"),
+            tool_calls_response(
+                ("lookup_employee_profile", {"employee_id": "EMP-1003"}),
+                ("check_policy_compliance", {"check_type": "remote_work_eligibility", "employee_id": "EMP-1003"}),
+            ),
+            text_response(WORKFLOW1_ANSWER),
+        ]
+    )
+    async with MCPClient() as mcp:
+        assert mcp.is_connected
+        orchestrator = Orchestrator(mcp, llm)
+        tools = await orchestrator.discover_tools()
+        assert isinstance(tools, list) and len(tools) == 8
+        result = await orchestrator.run_turn("Hi, I'm EMP-1003. Can I switch to fully remote?")
+
+    trace = result.trace
+    assert [t.tool for t in trace.tool_calls] == ["search_policy_documents", "lookup_employee_profile", "check_policy_compliance"]
+    assert all(t.ok for t in trace.tool_calls)
+    assert trace.retrieval_max_score is not None and trace.retrieval_max_score >= config.RETRIEVAL_SCORE_WEAK
+    assert any(s.doc_id == "remote-work-policy" for s in trace.sources)
+    assert trace.tool_calls[1].raw_output["employee"]["full_name"] == "Priya Natarajan"
+    assert trace.tool_calls[2].raw_output["eligible_to_request"] is False
+    assert trace.answer_basis == "policy_corpus+employee_data"
+    assert any(c["cited_in_answer"] for c in result.citations)

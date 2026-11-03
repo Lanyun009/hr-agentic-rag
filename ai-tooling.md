@@ -49,6 +49,34 @@ snapshots/restores `mock_data/tickets.json` so the ticket-creation test never le
 repo dirty), plus a real stdio-subprocess smoke test for discovery and one call, including a
 deliberate "point the client at a nonexistent module" case to exercise the MCP-down path.
 
+**2026-11-03, pass 4 — Agent orchestrator, guardrails, trace, CLI, workflow 1 (Claude Code).**
+Asked Claude Code to build the agent loop in `agent/` on top of the existing MCP client, with
+specific constraints: tools must come from `list_tools()` (never hardcoded), the loop must be
+intent → RAG-only vs tools → MCP calls → cited synthesis, out-of-corpus refusal must use the
+retrieval score threshold, policy facts must be separated from recommendations, missing
+employee IDs and ambiguous requests must trigger a clarifying question, `confirmed=true` on
+`create_mock_hr_ticket` may only follow an explicit user confirmation in a later turn (with a
+test proving the model can't confirm on its own), and the trace must be operational only (no
+chain-of-thought). Workflow 1 first, with a CLI, then stop and show a sample trace.
+
+Claude Code first installed deps, rebuilt the index, and confirmed the 69 existing tests
+passed, then calibrated the refusal threshold empirically by running a dozen in-scope and
+off-topic queries against the real index (in-scope 0.45–0.68, off-topic ≤0.28) rather than
+picking a number. It designed the confirmation gate so that the *orchestrator* — not the
+model — owns the `confirmed` flag: every model-generated call has it forced to false, the
+tool's `confirmation_required` error becomes a stored pending action with the exact
+proposed arguments, and a later short "yes" replays those arguments verbatim with no model
+call at all. The tests use a scripted LLM double plus an in-process MCP double that reuses
+the real `MCPServer.list_tools()` schemas and the real tool functions, so the gating proof
+runs against the real ticket tool's refusal logic without a subprocess.
+
+The first live run hit a real-world failure: the cloud environment's `GROQ_API_KEY` was a
+placeholder, and Groq returned 401. The agent degraded exactly as designed (keyword-fallback
+intent, `LLM_UNAVAILABLE` answer, errors + escalation in the trace), which was a useful
+unplanned test of the graceful-failure path. End-to-end verification of workflow 1 was then
+done over the real stdio MCP server with a scripted model; live model behaviour (tool
+selection quality, citation discipline) remains to be checked once a real key is configured.
+
 ## What worked well
 - Letting Claude Code actually run the RAG pipeline (dry-run chunk counts, then a full embed
   + Chroma build, then live retrieval queries) caught two real bugs before they shipped:
@@ -85,7 +113,17 @@ deliberate "point the client at a nonexistent module" case to exercise the MCP-d
   consistent with the balances in `pto_balances.json` — using the wall clock would silently
   drift out of sync with the snapshot as time passes.
 
+- Making the in-process MCP double reuse the real server's `list_tools()` schemas and the real
+  `mcp_server/tools.py` functions meant the agent tests exercise the real tool contracts (incl.
+  the ticket tool's real `confirmation_required` refusal) in ~10s, while one slow test still
+  drives the actual stdio subprocess for workflow 1.
+- Treating the first live Groq 401 as a test of the degrade path, rather than a blocker, kept
+  the session productive: the trace from that failed run showed every guardrail firing correctly.
+
 ## What didn't
 - The first corpus draft was noticeably short (~7.5k words, ~15-24 "pages" depending on
   density assumption) against the 30–120 page requirement; needed a deliberate word-count
   check and a second expansion pass rather than trusting document count alone.
+- The agent could not be verified against the live Groq model in this session because the
+  environment's API key was a placeholder; the sample trace was produced with a scripted model
+  over the real MCP server and is labelled as such.

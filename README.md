@@ -76,11 +76,60 @@ Every tool returns a JSON object and never raises; a failure comes back as
 python -m mcp_server.server          # run the server standalone (stdio) for manual testing
 ```
 
+## Agent (`agent/`)
+A manual orchestration loop (no agent framework) that, for each user message:
+
+1. **Interprets intent** — one small Groq call in JSON mode classifies the message
+   (`policy_question`, `remote_work_eligibility`, `pto_request_guidance`, `benefits_lookup`,
+   `action_request`, `greeting`, `out_of_scope`, `unclear`), says whether the asking employee's
+   own records are needed, rewrites the question into a standalone corpus search query, and
+   proposes a clarifying question if the request is ambiguous.
+2. **Decides RAG-only vs tools** — in code, not by the model: employee-specific intents go to
+   `tools` mode (all MCP tools offered); everything else is `rag_only` (only the policy tools
+   are offered). An employee-specific request with no employee ID gets a clarifying question
+   instead of a guessed ID.
+3. **Retrieval gate** — the orchestrator always calls `search_policy_documents` first. If the
+   best similarity is below `RETRIEVAL_SCORE_REFUSE` (0.35) the question is refused as
+   out-of-corpus *before any synthesis call*; between 0.35 and `RETRIEVAL_SCORE_WEAK` (0.45) it
+   is answered but flagged `weak_evidence`.
+4. **Tool loop** — the Groq tool-calling API is given the tools discovered from the MCP server
+   via `list_tools()` (converted in `agent/llm.py::mcp_tools_to_groq`; nothing is hardcoded).
+   Every call the model requests is executed through `MCPClient.call_tool()` and fed back,
+   up to `MAX_TOOL_ROUNDS`.
+5. **Synthesis** — the final answer separates **Policy facts** (cited inline as
+   `[doc_id § Section]`) from **Your situation** (tool outputs) and **Recommendation**, and
+   ends with an `ESCALATION:` line the orchestrator parses into the trace and strips.
+
+**Action safety.** `create_mock_hr_ticket` is the only mutating tool. `agent/guardrails.py`
+forces `confirmed=false` on every model-generated call to it, whatever the model sent; the
+tool then returns `confirmation_required` and the orchestrator stores the exact proposed
+arguments as a pending action. Only an explicit, short user confirmation ("yes", "go ahead",
+"confirm") in a *later* turn makes the orchestrator replay those stored arguments with
+`confirmed=true` — with no model involved. `tests/test_agent.py` proves the model cannot
+confirm on its own, even across turns.
+
+**Operational trace.** Every result carries a `Trace`: intent + one-line reason, mode,
+employee ID, each tool call (name, args, one-line output summary, duration, guardrail notes),
+the sources retrieved (and which ones the answer actually cites), the best retrieval score,
+the answer basis (`policy_corpus`, `policy_corpus+employee_data`, ...), guardrails triggered,
+and the escalation decision (`none`, `clarify`, `refuse_out_of_scope`, `confirmation_required`,
+`weak_evidence`, `human_review_recommended`). No chain-of-thought is recorded.
+
+```bash
+python -m agent.cli                                          # interactive, multi-turn
+python -m agent.cli --demo remote-work                       # workflow 1: EMP-1003 (new hire, <90 days)
+python -m agent.cli -q "I'm EMP-1005 — can I go fully remote?" --save-trace trace.json
+python -m agent.cli --demo guardrails                        # refusal, missing ID, ticket proposal + confirmation
+```
+The CLI needs `GROQ_API_KEY` in the environment or `.env`; without a valid key the agent still
+runs but answers in degraded mode (the trace shows the LLM error and the escalation decision).
+
 ## Run locally
 ```bash
 python -m rag.ingest          # build the Chroma index from corpus/ (~230 chunks, ~5-25s)
 python -m rag.retrieve "How many weeks of parental leave do I get?"   # quick manual check
-uvicorn app.main:app --reload # http://localhost:8000
+python -m agent.cli      # try the agent from the terminal (see Agent section)
+uvicorn app.main:app --reload # http://localhost:8000 (not built yet)
 ```
 
 ## Tests & evaluation

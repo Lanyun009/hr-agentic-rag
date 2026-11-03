@@ -5,8 +5,8 @@ Status key: ⬜ not started · 🟡 in progress · ✅ done · 🔴 behind
 
 | Planned dates | Milestone | Status | Actual finish | Notes / blockers |
 |---|---|---|---|---|
-| 11-2 → 11-4 | Corpus + mock_data + RAG ingestion/retrieval/citations/guardrails | 🟡 | | Corpus (10 docs, ~18.4k words), mock_data, and rag/ ingestion+retrieval done 11-2; citation rendering + out-of-corpus guardrails still pending (agent/app layer) |
-| 11-5 → 11-7 | MCP server (8 tools) + client, agent loop, workflow 1 | 🟡 | | Server (8 tools) + client done 11-2, ahead of schedule; agent loop + workflow 1 not started |
+| 11-2 → 11-4 | Corpus + mock_data + RAG ingestion/retrieval/citations/guardrails | ✅ | 11-3 | Corpus, mock_data, rag/ done 11-2; citation rendering + out-of-corpus threshold guardrail done 11-3 in the agent layer |
+| 11-5 → 11-7 | MCP server (8 tools) + client, agent loop, workflow 1 | 🟡 | | Server + client done 11-2; agent loop, guardrails, trace, CLI, and workflow 1 built 11-3 (105 tests green). Live Groq verification still pending: the dev environment's `GROQ_API_KEY` is a placeholder (401), so end-to-end runs so far use a scripted LLM over the real MCP server |
 | 11-8 | Workflow 2, failure handling, mock-action confirmation | ⬜ | | |
 | 11-9 | /chat + /health, chat UI, first Render deploy | ⬜ | | Watch 512 MB RAM limit |
 | 11-10 | Tests (app start + MCP discovery) + GitHub Actions | ⬜ | | |
@@ -38,6 +38,20 @@ Status key: ⬜ not started · 🟡 in progress · ✅ done · 🔴 behind
   (unit tests on tools.py + a real stdio subprocess discovery/call smoke test incl. a
   deliberate server-launch-failure case); full suite now 69/69 passing. Dumped and reviewed
   tool schemas with the user. Stopped here before the agent loop per the plan.
+
+- **11-3:** Built the agent layer in `agent/`: `config.py`, `trace.py` (operational trace model,
+  no chain-of-thought), `prompts.py`, `guardrails.py` (retrieval-threshold refusal, employee-ID
+  extraction, confirmation detection, `confirmed`-flag gate), `llm.py` (Groq tool-calling wrapper +
+  MCP→Groq schema conversion), `orchestrator.py` (intent → RAG-only vs tools → MCP tool loop →
+  cited synthesis → escalation decision), and `cli.py` (interactive + `--demo` + `--save-trace`).
+  Workflow 1 (remote work eligibility) runs end to end over the real stdio MCP server:
+  search → lookup_employee_profile → check_policy_compliance → cited answer. 36 new tests
+  (fake LLM + in-process MCP double, plus one real-subprocess run), incl. four that prove the
+  model cannot set `confirmed=true` itself, even across turns; full suite 105/105. Calibrated
+  the refusal threshold against the built index (in-corpus 0.45–0.68, off-topic ≤0.28 →
+  refuse <0.35, weak <0.45). **Blocker:** the Groq key in the cloud environment is a
+  placeholder (API returns 401), so the live LLM path is only exercised through its
+  graceful-failure branch so far — needs a real `GROQ_API_KEY` before workflow 2 / app work.
 
 ## Pace check
 Behind by more than half a day? Cut scope in this order: stretch workflows → ablation breadth → UI polish. Never cut: 2 workflows, 5+ MCP tools, deploy, CI, eval metrics, docs, demo.

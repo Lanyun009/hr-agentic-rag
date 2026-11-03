@@ -40,15 +40,15 @@ README.md, design-and-evaluation.md, ai-tooling.md, deployed.md
 - [x] Parse ≥2 formats (markdown + HTML; PDF optional) — 6 markdown, 4 HTML
 - [x] Justified chunking (heading-aware + token cap w/ overlap); metadata: doc_id, title, section, snippet — `rag/chunking.py`, 233 chunks, all ≤180 tokens
 ### RAG
-- [ ] Top-k retrieval (+ optional filter/rewrite/rerank); inject chunks + metadata into prompt
-- [ ] Cited answers with snippets; guardrails: refuse out-of-corpus, limit unsupported claims, separate policy facts vs recommendations
+- [x] Top-k retrieval (+ optional filter/rewrite/rerank); inject chunks + metadata into prompt — k from env; intent step rewrites the question into a standalone search query; pre-retrieved chunks + metadata injected as a tool result (`agent/orchestrator.py`)
+- [x] Cited answers with snippets; guardrails: refuse out-of-corpus, limit unsupported claims, separate policy facts vs recommendations — `[doc_id § Section]` citations matched back to retrieved sources; refusal below `RETRIEVAL_SCORE_REFUSE` before synthesis; weak-evidence flag; prompt enforces Policy facts / Your situation / Recommendation split (`agent/guardrails.py`, `agent/prompts.py`). Verified with a scripted LLM; live Groq verification still pending a valid key
 - [ ] ≥1 multi-document question
 ### Agent
-- [ ] Interprets intent, decides RAG-only vs tools, calls MCP tools, synthesizes answer
-- [ ] ≥2 multi-step workflows (planned: **Remote work eligibility**, **PTO request guidance**; stretch: expense compliance, HR case triage)
-- [ ] Visible operational trace: tools, args, outputs, sources, answer basis, escalation decision (no chain-of-thought)
-- [ ] Graceful failure: MCP down, missing employee ID, weak evidence, ambiguous → ask to clarify
-- [ ] No irreversible actions: tickets/emails are mock and require explicit user confirmation
+- [x] Interprets intent, decides RAG-only vs tools, calls MCP tools, synthesizes answer — `agent/orchestrator.py`; tools discovered via `list_tools()` and passed to Groq tool-calling, never hardcoded
+- [ ] ≥2 multi-step workflows (planned: **Remote work eligibility**, **PTO request guidance**; stretch: expense compliance, HR case triage) — workflow 1 (remote work eligibility) built end to end with CLI (`python -m agent.cli --demo remote-work`); workflow 2 next
+- [x] Visible operational trace: tools, args, outputs, sources, answer basis, escalation decision (no chain-of-thought) — `agent/trace.py`; `Trace.to_dict()` for /chat, `Trace.to_text()` for the CLI
+- [x] Graceful failure: MCP down, missing employee ID, weak evidence, ambiguous → ask to clarify — all four paths covered in `tests/test_agent.py`, plus LLM-unavailable (401/429) degrade path
+- [x] No irreversible actions: tickets/emails are mock and require explicit user confirmation — `confirmed` forced false on every model call; only an explicit user "yes" in a later turn replays the stored proposal with `confirmed=true`; tests prove the model can't self-confirm
 ### MCP
 - [x] ≥5 tools incl. ≥1 RAG tool and ≥1 mock-data tool. Built all 8: `search_policy_documents`, `get_policy_section`, `lookup_employee_profile`, `check_pto_balance`, `lookup_benefits_status`, `check_policy_compliance`, `create_mock_hr_ticket`, `draft_hr_email` — server in `mcp_server/` (stdio, MCPServer/mcp 2.x), client in `agent/mcp_client.py`, 41 tests (unit + subprocess discovery/call) passing
 - [ ] Documented: architecture, transport (stdio) and why, tool schemas, discovery/call flow — still needed in design-and-evaluation.md
