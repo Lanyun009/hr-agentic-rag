@@ -115,14 +115,27 @@ the answer basis (`policy_corpus`, `policy_corpus+employee_data`, ...), guardrai
 and the escalation decision (`none`, `clarify`, `refuse_out_of_scope`, `confirmation_required`,
 `weak_evidence`, `human_review_recommended`). No chain-of-thought is recorded.
 
+**Workflows.** Both run through the same loop; the difference is which tools the model reaches for:
+- *Workflow 1 — remote work eligibility*: `search_policy_documents` → `lookup_employee_profile` →
+  `check_policy_compliance(remote_work_eligibility)` → cited answer. Live trace in
+  `docs/sample-trace-workflow1.json`.
+- *Workflow 2 — PTO request guidance*: `search_policy_documents` → `check_pto_balance` →
+  `check_policy_compliance(pto_request, days, start_date)` → cited answer, optionally
+  `draft_hr_email` (draft only). If the dates are missing the agent reports the balance and the
+  notice rules and asks for them instead of guessing.
+
 ```bash
 python -m agent.cli                                          # interactive, multi-turn
 python -m agent.cli --demo remote-work                       # workflow 1: EMP-1003 (new hire, <90 days)
+python -m agent.cli --demo pto-request                       # workflow 2: EMP-1001, 5 days from 2026-12-14 (compliant)
+python -m agent.cli --demo pto-request-exception             # workflow 2: EMP-1017, short notice + low balance
 python -m agent.cli -q "I'm EMP-1005 — can I go fully remote?" --save-trace trace.json
 python -m agent.cli --demo guardrails                        # refusal, missing ID, ticket proposal + confirmation
 ```
 The CLI needs `GROQ_API_KEY` in the environment or `.env`; without a valid key the agent still
 runs but answers in degraded mode (the trace shows the LLM error and the escalation decision).
+`LLM_MODEL` defaults to `openai/gpt-oss-120b` (Groq retired `llama-3.3-70b-versatile`; any Groq
+tool-calling model works). A workflow turn takes ~20-25 s on the free tier with 4 LLM calls.
 
 ## Run locally
 ```bash

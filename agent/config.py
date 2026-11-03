@@ -13,7 +13,13 @@ load_dotenv()
 
 # --- LLM (Groq, OpenAI-compatible tool-calling API) ------------------------------------------
 GROQ_API_KEY: str = os.getenv("GROQ_API_KEY", "")
-LLM_MODEL: str = os.getenv("LLM_MODEL", "llama-3.3-70b-versatile")
+# Default moved from llama-3.3-70b-versatile to openai/gpt-oss-120b on 2026-11-03, when the first
+# live run found Groq had retired the Llama model (404 model_not_found). gpt-oss-120b is on the
+# free tier and supports tool calling + JSON mode. Any Groq tool-calling model works via LLM_MODEL.
+LLM_MODEL: str = os.getenv("LLM_MODEL", "openai/gpt-oss-120b")
+# Optional. gpt-oss models are reasoning models; "low" | "medium" | "high" trades answer quality
+# for latency. Left unset by default so the provider default applies (measured in evaluation/).
+LLM_REASONING_EFFORT: str = os.getenv("LLM_REASONING_EFFORT", "").strip()
 LLM_TEMPERATURE: float = float(os.getenv("LLM_TEMPERATURE", "0"))
 LLM_MAX_TOKENS: int = int(os.getenv("LLM_MAX_TOKENS", "1024"))
 LLM_TIMEOUT_SECONDS: float = float(os.getenv("LLM_TIMEOUT_SECONDS", "60"))

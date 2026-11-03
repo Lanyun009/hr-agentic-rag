@@ -6,8 +6,8 @@ Status key: ⬜ not started · 🟡 in progress · ✅ done · 🔴 behind
 | Planned dates | Milestone | Status | Actual finish | Notes / blockers |
 |---|---|---|---|---|
 | 11-2 → 11-4 | Corpus + mock_data + RAG ingestion/retrieval/citations/guardrails | ✅ | 11-3 | Corpus, mock_data, rag/ done 11-2; citation rendering + out-of-corpus threshold guardrail done 11-3 in the agent layer |
-| 11-5 → 11-7 | MCP server (8 tools) + client, agent loop, workflow 1 | 🟡 | | Server + client done 11-2; agent loop, guardrails, trace, CLI, and workflow 1 built 11-3 (105 tests green). Live Groq verification still pending: the dev environment's `GROQ_API_KEY` is a placeholder (401), so end-to-end runs so far use a scripted LLM over the real MCP server |
-| 11-8 | Workflow 2, failure handling, mock-action confirmation | ⬜ | | |
+| 11-5 → 11-7 | MCP server (8 tools) + client, agent loop, workflow 1 | ✅ | 11-3 | Server + client 11-2; agent loop, guardrails, trace, CLI 11-3; workflow 1 verified live on 11-3 from the local machine (Groq had retired `llama-3.3-70b-versatile`; switched to `openai/gpt-oss-120b`). Cloud env still needs a valid `GROQ_API_KEY` |
+| 11-8 | Workflow 2, failure handling, mock-action confirmation | 🟡 | | Failure handling + mock-action confirmation done 11-3 with workflow 1; workflow 2 (PTO request guidance) built 11-3 with 3 scripted-model tests (compliant, exception/escalation, missing dates). Live run pending |
 | 11-9 | /chat + /health, chat UI, first Render deploy | ⬜ | | Watch 512 MB RAM limit |
 | 11-10 | Tests (app start + MCP discovery) + GitHub Actions | ⬜ | | |
 | 11-11 → 11-12 | Eval set, metrics, latency p50/p95, ablation | ⬜ | | |
@@ -52,6 +52,16 @@ Status key: ⬜ not started · 🟡 in progress · ✅ done · 🔴 behind
   refuse <0.35, weak <0.45). **Blocker:** the Groq key in the cloud environment is a
   placeholder (API returns 401), so the live LLM path is only exercised through its
   graceful-failure branch so far — needs a real `GROQ_API_KEY` before workflow 2 / app work.
+
+- **11-3 (later):** First live run of workflow 1 from the local machine (cloud env key is still a
+  placeholder). Found Groq had retired `llama-3.3-70b-versatile` (404); switched the default to
+  `openai/gpt-oss-120b`, which tool-calls and does JSON mode fine. Live trace matched the scripted
+  test on tool order, citation validity, and the ESCALATION line; it took 4 LLM calls / ~24 s.
+  One drift fixed in the prompt: the live model attached policy citations to "Your situation"
+  bullets that came from tool outputs, blurring the facts-vs-data split; rule 4 now says only
+  Policy facts carries citations. Then built workflow 2 (PTO request guidance): prompt guidance
+  (balance → compliance check with days/start date → notice/blackout rules; ask for missing
+  dates rather than guess; offer a draft email), two CLI demos, 3 tests. Suite: 108/108.
 
 ## Pace check
 Behind by more than half a day? Cut scope in this order: stretch workflows → ablation breadth → UI polish. Never cut: 2 workflows, 5+ MCP tools, deploy, CI, eval metrics, docs, demo.

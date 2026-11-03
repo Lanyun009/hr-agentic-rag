@@ -21,7 +21,7 @@ from agent.llm import mcp_tools_to_groq
 from agent.mcp_client import MCPClient
 from agent.orchestrator import Orchestrator
 from mcp_server.config import MOCK_DATA_DIR
-from tests.agent_fakes import InProcessMCP, ScriptedLLM, intent_json, text_response, tool_calls_response
+from tests.agent_fakes import PTO_PASSAGES, InProcessMCP, ScriptedLLM, intent_json, text_response, tool_calls_response
 
 TICKETS_PATH = MOCK_DATA_DIR / "tickets.json"
 
@@ -293,6 +293,142 @@ async def test_llm_failure_degrades_gracefully():
     assert result.answer == prompts.LLM_UNAVAILABLE_ANSWER
     assert result.trace.escalation == "human_review_recommended"
     assert any(e.startswith("llm_error") for e in result.trace.errors)
+
+
+# --- workflow 2: PTO request guidance ------------------------------------------------------------
+
+WORKFLOW2_ANSWER = """**Policy facts**
+- Requests of 4 or more consecutive days must be submitted at least 14 business days in advance; your manager then approves or denies within 3 business days [pto-policy § 4. Requesting PTO].
+- Requests during a declared blackout period need VP-level approval [pto-policy § 4. Requesting PTO].
+
+**Your situation**
+- Per your PTO record you have 96 hours (12 days) available, so 5 days (40 hours) fits comfortably.
+- The compliance check shows 30 business days of notice for a 2026-12-14 start, which meets the 14-day requirement, and your onboarding window is complete.
+
+**Recommendation**
+- Submit the request in the HR system now so your manager can review it within 3 business days. Check with your manager whether mid-December is a blackout week for your team. I can prepare a draft request email if you'd like.
+
+ESCALATION: none
+"""
+
+WORKFLOW2_EXCEPTION_ANSWER = """**Policy facts**
+- A request of 4 or more days needs 14 business days' notice [pto-policy § 4. Requesting PTO].
+- A request above your balance is routed as a negative-balance exception; People Operations decides within 3 business days and the negative balance may not exceed 5 days (40 hours) [pto-policy § 11. Procedures > 11.1 Requesting a Negative-Balance Exception].
+
+**Your situation**
+- Per your PTO record you have 20 hours (2.5 days) available; 10 days (80 hours) exceeds it by 60 hours.
+- The compliance check shows 10 business days of notice, below the 14 required.
+
+**Recommendation**
+- A 10-day request cannot be approved as submitted: it exceeds the 40-hour negative-balance limit and the notice window. Consider a shorter request (up to 2.5 days now, or up to 7.5 days with a negative-balance exception) and a later start date, and discuss the exception with your manager and People Operations.
+
+ESCALATION: people_ops - negative-balance exception needed for any request beyond the current balance
+"""
+
+
+def _pto_mcp(score: float = 0.66) -> InProcessMCP:
+    return InProcessMCP(search_score=score, search_passages=PTO_PASSAGES)
+
+
+@pytest.mark.asyncio
+async def test_workflow2_pto_request_guidance_tool_loop_and_trace():
+    mcp = _pto_mcp()
+    llm = ScriptedLLM(
+        [
+            intent_json("pto_request_guidance", needs_employee_data=True, search_query="PTO request notice requirements and approval process"),
+            tool_calls_response(
+                ("check_pto_balance", {"employee_id": "EMP-1001"}),
+                (
+                    "check_policy_compliance",
+                    {"check_type": "pto_request", "employee_id": "EMP-1001", "requested_pto_days": 5, "requested_start_date": "2026-12-14"},
+                ),
+            ),
+            text_response(WORKFLOW2_ANSWER),
+        ]
+    )
+    result = await Orchestrator(mcp, llm).run_turn(
+        "I'm EMP-1001. I'd like to take 5 days of PTO starting 2026-12-14. Is that allowed, and how do I request it?"
+    )
+    trace = result.trace
+    assert trace.intent == "pto_request_guidance" and trace.mode == "tools"
+    assert [t.tool for t in trace.tool_calls] == ["search_policy_documents", "check_pto_balance", "check_policy_compliance"]
+    assert all(t.ok for t in trace.tool_calls)
+    balance = trace.tool_calls[1].raw_output
+    assert balance["pto_balance_hours"] == 96.0 and balance["can_use_pto_now"] is True
+    compliance = trace.tool_calls[2].raw_output
+    assert compliance["compliant"] is True
+    assert "3/3 checks met" in trace.tool_calls[2].output_summary
+    assert trace.answer_basis == "policy_corpus+employee_data"
+    assert trace.escalation == "none"
+    cited = {c["section"] for c in result.citations}
+    assert "Paid Time Off (PTO) Policy > 4. Requesting PTO" in cited
+    assert all(c["doc_id"] == "pto-policy" for c in result.citations)
+    # Employee tools were offered, since this is an employee-specific workflow.
+    assert {"check_pto_balance", "check_policy_compliance", "draft_hr_email"} <= llm.offered_tool_names(1)
+
+
+@pytest.mark.asyncio
+async def test_workflow2_non_compliant_request_is_flagged_for_people_ops():
+    mcp = _pto_mcp()
+    llm = ScriptedLLM(
+        [
+            intent_json("pto_request_guidance", needs_employee_data=True, search_query="PTO notice window and negative balance exception"),
+            tool_calls_response(
+                ("check_pto_balance", {"employee_id": "EMP-1017"}),
+                (
+                    "check_policy_compliance",
+                    {"check_type": "pto_request", "employee_id": "EMP-1017", "requested_pto_days": 10, "requested_start_date": "2026-11-16"},
+                ),
+            ),
+            text_response(WORKFLOW2_EXCEPTION_ANSWER),
+        ]
+    )
+    result = await Orchestrator(mcp, llm).run_turn("EMP-1017 here. Can I take 10 days off starting 2026-11-16?")
+    trace = result.trace
+    compliance = trace.tool_calls[2].raw_output
+    assert compliance["compliant"] is False
+    failed = {c["criterion"] for c in compliance["checks"] if c["met"] is False}
+    assert failed == {"sufficient_balance", "notice_window"}
+    assert "not met: sufficient_balance, notice_window" in trace.tool_calls[2].output_summary
+    assert trace.escalation == "human_review_recommended"
+    assert "people_ops" in trace.escalation_reason
+    assert "ESCALATION" not in result.answer
+    cited = {c["section"] for c in result.citations}
+    assert "Paid Time Off (PTO) Policy > 11. Procedures > 11.1 Requesting a Negative-Balance Exception" in cited
+
+
+@pytest.mark.asyncio
+async def test_workflow2_missing_dates_reports_balance_and_asks_instead_of_guessing():
+    mcp = _pto_mcp()
+    question = "How many days do you want to take, and from which start date?"
+    llm = ScriptedLLM(
+        [
+            intent_json(
+                "pto_request_guidance",
+                needs_employee_data=True,
+                clarification_needed=True,
+                clarification_question=question,
+                search_query="PTO request notice requirements",
+            ),
+            tool_calls_response(("check_pto_balance", {"employee_id": "EMP-1001"})),
+            text_response(
+                "**Policy facts**\n- Requests of 3 days or fewer need 5 business days' notice; 4 or more need 14 [pto-policy § 4. Requesting PTO].\n\n"
+                "**Your situation**\n- Per your PTO record you have 96 hours (12 days) available.\n\n"
+                f"**Recommendation**\n- {question}\n\nESCALATION: none"
+            ),
+        ]
+    )
+    result = await Orchestrator(mcp, llm).run_turn("I'm EMP-1001, can I take some time off next month?")
+    trace = result.trace
+    assert trace.mode == "tools"
+    assert "clarification_suggested" in trace.guardrails_triggered
+    assert [t.tool for t in trace.tool_calls] == ["search_policy_documents", "check_pto_balance"]
+    # No compliance check was run with invented dates, and the answer ends by asking for them.
+    assert mcp.calls_to("check_policy_compliance") == []
+    assert question in result.answer
+    # The model was told which detail to ask for.
+    user_msgs = [m for m in llm.calls[1]["messages"] if m["role"] == "user"]
+    assert question in user_msgs[-1]["content"]
 
 
 # --- confirmation gating: the model can never confirm on its own -----------------------------

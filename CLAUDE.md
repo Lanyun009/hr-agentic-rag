@@ -10,7 +10,7 @@ An agentic HR assistant for a fictional company (**"Northwind Labs"** — all da
 
 ## Stack (decided)
 - Python 3.11, FastAPI + simple HTML/JS chat UI (`app/static/`)
-- LLM: **Groq** free tier (tool-calling Llama model), configured via env vars (`GROQ_API_KEY`, `LLM_MODEL`)
+- LLM: **Groq** free tier, any tool-calling model via env vars (`GROQ_API_KEY`, `LLM_MODEL`). Default is `openai/gpt-oss-120b`: the original `llama-3.3-70b-versatile` was found retired by Groq (404) on the first live run, 2026-11-03
 - Embeddings: local `sentence-transformers/all-MiniLM-L6-v2` (free, CPU, small)
 - Vector store: **Chroma** (persistent, built at deploy/startup from `corpus/`)
 - MCP: official `mcp` Python SDK (FastMCP). Server in `mcp_server/`, launched by the app as a **stdio subprocess**; agent uses the MCP client to `list_tools()` then `call_tool()`.
@@ -41,11 +41,11 @@ README.md, design-and-evaluation.md, ai-tooling.md, deployed.md
 - [x] Justified chunking (heading-aware + token cap w/ overlap); metadata: doc_id, title, section, snippet — `rag/chunking.py`, 233 chunks, all ≤180 tokens
 ### RAG
 - [x] Top-k retrieval (+ optional filter/rewrite/rerank); inject chunks + metadata into prompt — k from env; intent step rewrites the question into a standalone search query; pre-retrieved chunks + metadata injected as a tool result (`agent/orchestrator.py`)
-- [x] Cited answers with snippets; guardrails: refuse out-of-corpus, limit unsupported claims, separate policy facts vs recommendations — `[doc_id § Section]` citations matched back to retrieved sources; refusal below `RETRIEVAL_SCORE_REFUSE` before synthesis; weak-evidence flag; prompt enforces Policy facts / Your situation / Recommendation split (`agent/guardrails.py`, `agent/prompts.py`). Verified with a scripted LLM; live Groq verification still pending a valid key
+- [x] Cited answers with snippets; guardrails: refuse out-of-corpus, limit unsupported claims, separate policy facts vs recommendations — `[doc_id § Section]` citations matched back to retrieved sources; refusal below `RETRIEVAL_SCORE_REFUSE` before synthesis; weak-evidence flag; prompt enforces Policy facts / Your situation / Recommendation split (`agent/guardrails.py`, `agent/prompts.py`). Verified live on 2026-11-03 (workflow 1 trace); prompt tightened afterwards so only the Policy facts part carries citations
 - [ ] ≥1 multi-document question
 ### Agent
 - [x] Interprets intent, decides RAG-only vs tools, calls MCP tools, synthesizes answer — `agent/orchestrator.py`; tools discovered via `list_tools()` and passed to Groq tool-calling, never hardcoded
-- [ ] ≥2 multi-step workflows (planned: **Remote work eligibility**, **PTO request guidance**; stretch: expense compliance, HR case triage) — workflow 1 (remote work eligibility) built end to end with CLI (`python -m agent.cli --demo remote-work`); workflow 2 next
+- [x] ≥2 multi-step workflows (planned: **Remote work eligibility**, **PTO request guidance**; stretch: expense compliance, HR case triage) — workflow 1 verified live (`docs/sample-trace-workflow1.json`); workflow 2 (`--demo pto-request`, `--demo pto-request-exception`) built with scripted-model tests; live run of workflow 2 still to be captured
 - [x] Visible operational trace: tools, args, outputs, sources, answer basis, escalation decision (no chain-of-thought) — `agent/trace.py`; `Trace.to_dict()` for /chat, `Trace.to_text()` for the CLI
 - [x] Graceful failure: MCP down, missing employee ID, weak evidence, ambiguous → ask to clarify — all four paths covered in `tests/test_agent.py`, plus LLM-unavailable (401/429) degrade path
 - [x] No irreversible actions: tickets/emails are mock and require explicit user confirmation — `confirmed` forced false on every model call; only an explicit user "yes" in a later turn replays the stored proposal with `confirmed=true`; tests prove the model can't self-confirm

@@ -34,6 +34,14 @@ DEMOS: dict[str, list[str]] = {
         "I'm EMP-1005 — am I eligible to work fully remote, and what do I need to do next?",
         "What happens if I want to work from Portugal for a few months?",
     ],
+    # Workflow 2: PTO request guidance — enough balance (96 h) and enough notice (30 business days).
+    "pto-request": [
+        "I'm EMP-1001. I'd like to take 5 days of PTO starting 2026-12-14 for a family trip. Is that allowed, and how do I request it?",
+    ],
+    # Workflow 2, the hard case — 20 h balance, 10 days requested, 10 business days' notice.
+    "pto-request-exception": [
+        "EMP-1017 here. Can I take 10 days off starting 2026-11-16? What are my options if not?",
+    ],
     # Guardrail demo: out-of-corpus question, missing employee ID, and a mock-action proposal + confirmation.
     "guardrails": [
         "What's the best recipe for chocolate chip cookies?",

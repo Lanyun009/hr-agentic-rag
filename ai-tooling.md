@@ -77,6 +77,24 @@ unplanned test of the graceful-failure path. End-to-end verification of workflow
 done over the real stdio MCP server with a scripted model; live model behaviour (tool
 selection quality, citation discipline) remains to be checked once a real key is configured.
 
+**2026-11-03, pass 5 — Live verification, model retirement, prompt fix, workflow 2 (Claude Code, cloud + local).**
+The cloud session couldn't reach Groq (its `GROQ_API_KEY` turned out to be a placeholder equal
+to the repo name, which the session proved by checking the value's length/prefix without
+printing it), so the live run was done from a local Claude Code session with the key in a
+git-ignored `.env`. The first live call returned 404 `model_not_found`: Groq had retired
+`llama-3.3-70b-versatile`. The local session listed the account's models, confirmed
+`openai/gpt-oss-120b` supports tool calling with a one-off probe, and switched the default.
+
+The live workflow-1 trace was then compared against the scripted test fixture: tool order,
+citation validity (the one citation resolved to a real retrieved chunk) and the ESCALATION line
+all matched. Two differences were reviewed with the user: the live model chose "no escalation"
+where the fixture escalated (judged acceptable — the fixture's escalation was a test choice, not
+policy), and it attached policy citations to tool-derived "Your situation" bullets (judged a
+real drift from the facts-vs-recommendation separation; fixed with one rule in the system
+prompt rather than by changing the parser). Workflow 2 (PTO request guidance) was then built in
+the cloud session with the same pattern — prompt guidance, CLI demos, scripted-model tests
+against the real tool functions — ready for its own live run.
+
 ## What worked well
 - Letting Claude Code actually run the RAG pipeline (dry-run chunk counts, then a full embed
   + Chroma build, then live retrieval queries) caught two real bugs before they shipped:
@@ -120,6 +138,12 @@ selection quality, citation discipline) remains to be checked once a real key is
 - Treating the first live Groq 401 as a test of the degrade path, rather than a blocker, kept
   the session productive: the trace from that failed run showed every guardrail firing correctly.
 
+- Comparing the live trace against the scripted fixture field by field (tool order, cited
+  sections vs. retrieved sections, escalation line) turned "does it work?" into three concrete
+  checks, and separated a real prompt drift from a harmless judgment difference.
+- Running the live demo from a local session while the cloud session kept building meant the
+  missing cloud secret never blocked progress; the two sessions coordinated through git only.
+
 ## What didn't
 - The first corpus draft was noticeably short (~7.5k words, ~15-24 "pages" depending on
   density assumption) against the 30–120 page requirement; needed a deliberate word-count
@@ -127,3 +151,5 @@ selection quality, citation discipline) remains to be checked once a real key is
 - The agent could not be verified against the live Groq model in this session because the
   environment's API key was a placeholder; the sample trace was produced with a scripted model
   over the real MCP server and is labelled as such.
+- The pinned default model silently went away between sessions; a model name in `.env.example`
+  is a dependency like any other and needs the same "is it still there?" check at run time.

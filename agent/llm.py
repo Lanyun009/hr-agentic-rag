@@ -119,6 +119,10 @@ class GroqLLM:
             "temperature": self.temperature,
             "max_tokens": self.max_tokens,
         }
+        if config.SEED is not None:
+            kwargs["seed"] = config.SEED  # best-effort determinism; Groq honours it per model
+        if config.LLM_REASONING_EFFORT:
+            kwargs["reasoning_effort"] = config.LLM_REASONING_EFFORT
         if tools:
             kwargs["tools"] = tools
             kwargs["tool_choice"] = "auto"

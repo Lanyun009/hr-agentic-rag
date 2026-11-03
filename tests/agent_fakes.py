@@ -142,6 +142,54 @@ REMOTE_WORK_PASSAGES: list[dict[str, Any]] = [
 ]
 
 
+PTO_PASSAGES: list[dict[str, Any]] = [
+    {
+        "doc_id": "pto-policy",
+        "title": "Paid Time Off (PTO) Policy",
+        "section": "Paid Time Off (PTO) Policy > 4. Requesting PTO",
+        "text": (
+            "1. Submit a PTO request through the HR system at least 5 business days in advance for "
+            "requests of 3 days or fewer, and 14 business days in advance for requests of 4 or more "
+            "consecutive days. 2. Your manager reviews the request based on team coverage and approves "
+            "or denies it within 3 business days. Requests are not guaranteed until approved. 3. Blackout "
+            "periods may be declared by department heads; PTO requests during blackout periods require "
+            "VP-level approval."
+        ),
+        "source_path": "pto-policy.md",
+        "format": "markdown",
+        "chunk_index": 6,
+    },
+    {
+        "doc_id": "pto-policy",
+        "title": "Paid Time Off (PTO) Policy",
+        "section": "Paid Time Off (PTO) Policy > 11. Procedures > 11.1 Requesting a Negative-Balance Exception",
+        "text": (
+            "Submit the PTO request in the HR system as normal; the system flags it as exceeding your "
+            "available balance and routes it to your manager as a negative balance exception. Your manager "
+            "forwards it to People Operations with a brief written justification. People Operations "
+            "approves or denies within 3 business days. An employee may not carry a negative balance larger "
+            "than 5 days (40 hours) at any time."
+        ),
+        "source_path": "pto-policy.md",
+        "format": "markdown",
+        "chunk_index": 21,
+    },
+    {
+        "doc_id": "pto-policy",
+        "title": "Paid Time Off (PTO) Policy",
+        "section": "Paid Time Off (PTO) Policy > 3. Accrual Cap and Carryover",
+        "text": (
+            "PTO balances are capped at 1.5x the employee's annual accrual. Up to 5 days (40 hours) may be "
+            "carried into the following year; any balance above both the carryover limit and the accrual "
+            "cap is forfeited on December 31."
+        ),
+        "source_path": "pto-policy.md",
+        "format": "markdown",
+        "chunk_index": 5,
+    },
+]
+
+
 def canned_search_results(top_score: float, passages: list[dict[str, Any]] | None = None) -> list[dict[str, Any]]:
     out = []
     for i, p in enumerate(passages or REMOTE_WORK_PASSAGES):
