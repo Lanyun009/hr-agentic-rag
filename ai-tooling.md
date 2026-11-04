@@ -107,6 +107,19 @@ the prompt. The decision to normalize in code rather than just instruct the mode
 deliberate: the model may still write 【】 or U+2011 occasionally, and the evaluation's
 citation-accuracy metric must not depend on that.
 
+**2026-11-04, pass 7 — Stop fighting the model's formatting (Claude Code, cloud + local).**
+The second live re-run showed the prompt-level fixes had moved the problem rather than removed
+it: told not to use 【】, the model switched to `(PTO Policy § 4)`; told when to escalate, it
+still wrote `none` on a request its own compliance check had just marked non-compliant. The
+cloud session changed approach: make the orchestrator own both outcomes. A citation resolver
+now accepts every spelling seen live, resolves document titles and bare section numbers against
+what was actually retrieved, and rewrites to the canonical form, while a reference to a section
+that was *not* retrieved is deliberately left as written and flagged so the evaluation can count
+it. A deterministic backstop sets the escalation from the compliance data when the model
+declines to. The local session's codepoint-level diagnosis (U+2011) and its "the citation came
+from `policy_reference`" observation both became tests. Per-call token/latency/rate-limit
+telemetry was added to the trace so the 57-110 s turns can be attributed before optimizing.
+
 ## What worked well
 - Letting Claude Code actually run the RAG pipeline (dry-run chunk counts, then a full embed
   + Chroma build, then live retrieval queries) caught two real bugs before they shipped:
@@ -160,6 +173,10 @@ citation-accuracy metric must not depend on that.
   consistent behaviour (no escalation, extra tool calls) from one-off noise, which made the fixes
   targeted instead of speculative.
 
+- Deciding that formatting and escalation are the *orchestrator's* job, with the prompt as a
+  nudge rather than a guarantee, ended a two-round loop of prompt edits that each fixed one
+  model habit and surfaced another.
+
 ## What didn't
 - The first corpus draft was noticeably short (~7.5k words, ~15-24 "pages" depending on
   density assumption) against the 30–120 page requirement; needed a deliberate word-count
@@ -172,3 +189,6 @@ citation-accuracy metric must not depend on that.
 - The first prompt revision ("attribute these to the record or the check") was read by the
   model as an invitation to write bracketed tool-name references; prompt wording that names a
   *format* needs to say what not to do as explicitly as what to do.
+
+- Two rounds of prompt-only fixes (bracket style, escalation wording) each produced a new
+  variant of the same problem; it took a failed re-run to switch to code-side resolution.

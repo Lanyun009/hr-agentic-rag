@@ -95,6 +95,8 @@ class Trace:
     escalation_reason: str = ""
     llm_calls: int = 0
     llm_model: str = ""
+    # One entry per LLM call: purpose, tokens, latency, finish reason, provider rate-limit headers.
+    llm_usage: list[dict[str, Any]] = field(default_factory=list)
     errors: list[str] = field(default_factory=list)
     started_at: float = field(default_factory=time.time)
     duration_ms: int = 0
@@ -135,6 +137,7 @@ class Trace:
             "escalation": {"decision": self.escalation, "reason": self.escalation_reason},
             "llm_calls": self.llm_calls,
             "llm_model": self.llm_model,
+            "llm_usage": [dict(u) for u in self.llm_usage],
             "errors": list(self.errors),
             "duration_ms": self.duration_ms,
         }
@@ -171,9 +174,21 @@ class Trace:
         )
         esc = self.escalation if not self.escalation_reason else f"{self.escalation} — {self.escalation_reason}"
         lines.append(f"escalation: {esc}")
+        if self.llm_usage:
+            lines.append("llm calls: " + " · ".join(_fmt_usage(u) for u in self.llm_usage))
         if self.errors:
             lines.append("errors: " + "; ".join(self.errors))
         return "\n".join(lines)
+
+
+def _fmt_usage(u: dict[str, Any]) -> str:
+    secs = (u.get("latency_ms") or 0) / 1000
+    tokens = u.get("total_tokens")
+    tok = f" {tokens / 1000:.1f}k tok" if isinstance(tokens, int) and tokens >= 1000 else (f" {tokens} tok" if tokens else "")
+    rl = u.get("rate_limit") or {}
+    remaining = f" (tpm left {rl['remaining_tokens']})" if rl.get("remaining_tokens") else ""
+    err = " ERROR" if u.get("error") else ""
+    return f"{u.get('purpose')} {secs:.1f}s{tok}{remaining}{err}"
 
 
 def _fmt_args(args: dict[str, Any]) -> str:

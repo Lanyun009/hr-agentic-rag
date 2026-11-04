@@ -216,7 +216,7 @@ class Orchestrator:
 
         # 6. Post-process: escalation line, citation check, answer basis, escalation decision.
         answer, model_escalation = _split_escalation(_normalize_brackets(answer_text))
-        cited = _mark_citations(answer, trace)
+        answer, cited = _resolve_citations(answer, trace)
         trace.answer_basis = self._answer_basis(trace)
         self._decide_escalation(trace, state, band, model_escalation)
         return self._finish(answer, state, trace, citations=cited)
@@ -235,8 +235,8 @@ class Orchestrator:
                 ),
             }
         )
-        trace.llm_calls += 1
         resp = self.llm.chat(messages, tools=None, json_mode=True)
+        self._record_llm(trace, "intent", resp)
         parsed: dict[str, Any] = {}
         if resp.ok:
             parsed = _parse_json_object(resp.content)
@@ -327,8 +327,8 @@ class Orchestrator:
         """Run the model until it answers in text. Returns (answer_text, llm_error)."""
         seen_calls: dict[str, dict[str, Any]] = {}
         for round_no in range(config.MAX_TOOL_ROUNDS):
-            trace.llm_calls += 1
             resp: LLMResponse = self.llm.chat(messages, tools=offered_tools or None)
+            self._record_llm(trace, f"tools_round_{round_no + 1}", resp)
             if not resp.ok:
                 return "", f"llm_error: {resp.error}"
             if not resp.tool_calls:
@@ -363,8 +363,8 @@ class Orchestrator:
 
         # Final synthesis with tools withheld so the model must answer.
         messages.append({"role": "user", "content": prompts.synthesis_instruction("Do not request more tools.")})
-        trace.llm_calls += 1
         resp = self.llm.chat(messages, tools=None)
+        self._record_llm(trace, "synthesis", resp)
         if not resp.ok:
             return "", f"llm_error: {resp.error}"
         if resp.finish_reason == "length":
@@ -438,6 +438,23 @@ class Orchestrator:
         return self._finish(answer, state, trace)
 
     # ------------------------------------------------------------------ helpers ---------
+    @staticmethod
+    def _record_llm(trace: Trace, purpose: str, resp: LLMResponse) -> None:
+        trace.llm_calls += 1
+        entry: dict[str, Any] = {
+            "purpose": purpose,
+            "latency_ms": resp.latency_ms,
+            "finish_reason": resp.finish_reason,
+        }
+        for key in ("prompt_tokens", "completion_tokens", "total_tokens"):
+            if key in resp.usage:
+                entry[key] = resp.usage[key]
+        if resp.rate_limit:
+            entry["rate_limit"] = dict(resp.rate_limit)
+        if resp.error:
+            entry["error"] = resp.error[:160]
+        trace.llm_usage.append(entry)
+
     def _history_messages(self, state: ConversationState, max_messages: int) -> list[dict[str, Any]]:
         return [dict(m) for m in state.history[-max_messages:]] if max_messages > 0 else []
 
@@ -455,16 +472,27 @@ class Orchestrator:
     def _decide_escalation(
         self, trace: Trace, state: ConversationState, band: str, model_escalation: str | None
     ) -> None:
-        failed = [t for t in trace.tool_calls if not t.ok and t.error != "confirmation_required"]
+        """Escalation precedence: a pending mock action > a failed tool > the party the model
+        named > a failed compliance check (deterministic backstop) > weak evidence > none. The
+        backstop exists because the live model repeatedly wrote "none" for a request its own
+        compliance check had marked non-compliant; the data decides, the model may only add."""
+        failed_tools = [t for t in trace.tool_calls if not t.ok and t.error != "confirmation_required"]
+        failed_checks = _failed_compliance_checks(trace)
         if state.pending_action is not None:
             trace.escalation = "confirmation_required"
             trace.escalation_reason = f"proposed {state.pending_action.tool}; waiting for explicit user confirmation"
-        elif failed:
+        elif failed_tools:
             trace.escalation = "human_review_recommended"
-            trace.escalation_reason = "tool error(s): " + ", ".join(f"{t.tool}:{t.error}" for t in failed)
+            trace.escalation_reason = "tool error(s): " + ", ".join(f"{t.tool}:{t.error}" for t in failed_tools)
         elif model_escalation and model_escalation.lower() != "none":
             trace.escalation = "human_review_recommended"
             trace.escalation_reason = f"model flagged: {model_escalation}"
+        elif failed_checks:
+            trace.escalation = "human_review_recommended"
+            trace.escalation_reason = (
+                "compliance check not met: " + "; ".join(failed_checks) + " (model wrote none; refer to People Operations)"
+            )
+            trace.guardrail("escalation_backstop_applied")
         elif band == "weak":
             trace.escalation = "weak_evidence"
             trace.escalation_reason = (
@@ -577,6 +605,9 @@ def _compact_for_model(tool: str, result: dict[str, Any]) -> str:
     compact: Any = result
     if isinstance(result, dict) and not guardrails.tool_result_is_error(result):
         compact = dict(result)
+        # A prose pointer like "PTO Policy, Section 1 (...)" is not a retrievable section; one live
+        # run cited it verbatim. The model cites the retrieved passages instead.
+        compact.pop("policy_reference", None)
         for key in ("results", "chunks"):
             items = result.get(key)
             if isinstance(items, list):
@@ -601,33 +632,136 @@ def _split_escalation(answer_text: str) -> tuple[str, str | None]:
     return cleaned, value
 
 
-def _mark_citations(answer: str, trace: Trace) -> list[dict[str, Any]]:
-    """Mark which retrieved sources the answer actually cites; flag citations that point
-    outside the retrieved set (a hallucinated reference) as a guardrail event."""
-    refs = _CITATION_RE.findall(_normalize_brackets(answer or ""))
-    unknown = 0
-    for doc_id, section in refs:
-        section_l = _normalize_for_match(section)
-        matched = False
-        for src in trace.sources:
-            src_section = _normalize_for_match(src.section)
-            if src.doc_id.lower() == doc_id.lower() and (
-                section_l in src_section or src_section in section_l or _heading_core(section_l) in src_section
-            ):
-                src.cited_in_answer = True
-                matched = True
-        if not matched:
-            unknown += 1
-    if unknown:
+_ANY_CITE_RE = re.compile(
+    r"(?P<strict>\[(?P<sd>[A-Za-z0-9_-]+)\s*§\s*(?P<ss>[^\]]+)\])"
+    r"|(?P<lenient>[\[(]\s*(?P<ld>(?:[^\[\]()§>]|\([^()\[\]]*\)){2,80}?)\s*(?P<sep>§|>)"
+    r"\s*(?P<ls>(?:[^\[\]()§]|\([^()\[\]]*\)){1,160}?)\s*[\])])"
+)
+# The document and section parts may each contain one balanced parenthesized group, so that a
+# title like "Paid Time Off (PTO) Policy" still matches.
+
+
+def _resolve_citations(answer: str, trace: Trace) -> tuple[str, list[dict[str, Any]]]:
+    """Find every citation-shaped reference in the answer, resolve it against the sources this
+    turn retrieved, rewrite the ones that resolve into the canonical [doc_id § Section] form,
+    and flag the ones that don't.
+
+    Accepted spellings (all seen live): [pto-policy § 4. Requesting PTO] (canonical),
+    (PTO Policy § 4), (PTO Policy > 4. Requesting PTO), [Paid Time Off Policy > 11.1 ...].
+    A reference whose document part names no retrieved document is treated as prose when it
+    uses ">" (e.g. "(more > 3 days)") and as a bad citation when it uses "§". A reference that
+    names a document but a section that was not retrieved stays in the text and triggers the
+    citation_not_in_retrieved_sources guardrail, so the evaluation can count it.
+    """
+    answer = _normalize_brackets(answer or "")
+    index = [_SourceKey(src) for src in trace.sources]
+    replacements: list[tuple[int, int, str]] = []
+    seen_any = False
+    unresolved = 0
+    for m in _ANY_CITE_RE.finditer(answer):
+        if m.group("strict"):
+            doc_part, sep, sec_part = m.group("sd"), "§", m.group("ss")
+        else:
+            doc_part, sep, sec_part = m.group("ld"), m.group("sep"), m.group("ls")
+        doc_matches = [k for k in index if k.matches_doc(doc_part)]
+        if not doc_matches:
+            if sep == "§":
+                seen_any = True
+                unresolved += 1
+            continue
+        seen_any = True
+        hit = _match_section(sec_part, doc_matches)
+        if hit is None:
+            unresolved += 1
+            continue
+        hit.source.cited_in_answer = True
+        replacements.append((m.start(), m.end(), f"[{hit.source.doc_id} § {_last_segment(hit.source.section)}]"))
+    for start, end, text in reversed(replacements):
+        answer = answer[:start] + text + answer[end:]
+    if unresolved:
         trace.guardrail("citation_not_in_retrieved_sources")
     cited = [s for s in trace.sources if s.cited_in_answer]
     if not cited:
-        if refs:
-            pass
-        elif trace.sources:
+        if not seen_any and trace.sources:
             trace.guardrail("answer_without_inline_citations")
         cited = sorted(trace.sources, key=lambda s: -(s.score or 0))[:3]
-    return [s.to_dict() for s in cited]
+    return answer, [s.to_dict() for s in cited]
+
+
+class _SourceKey:
+    """Precomputed comparison forms for one retrieved source."""
+
+    def __init__(self, source: Source) -> None:
+        self.source = source
+        self.doc_id = source.doc_id.lower()
+        self.doc_words = _words(source.doc_id)
+        self.title_words = _words(source.title)
+        self.section_norm = _normalize_for_match(source.section)
+        self.core = _heading_core(self.section_norm)
+        self.number = _section_number(source.section)
+
+    def matches_doc(self, doc_part: str) -> bool:
+        d = _normalize_for_match(doc_part)
+        if d == self.doc_id:
+            return True
+        words = _words(doc_part)
+        if not words:
+            return False
+        if words == self.doc_words or words in self.title_words or self.title_words in words:
+            return True
+        wset, tset = set(words.split()), set(self.title_words.split())
+        return len(wset) >= 2 and wset <= tset
+
+
+def _match_section(sec_part: str, candidates: list[_SourceKey]) -> _SourceKey | None:
+    s = _normalize_for_match(sec_part)
+    s = re.sub(r"^(?:section|sec\.?)\s*", "", s)
+    core = _heading_core(s)
+    for k in candidates:  # exact-ish text first
+        if s and (s in k.section_norm or k.section_norm in s):
+            return k
+        if core and core in k.section_norm:
+            return k
+    number = _section_number(s)
+    if number:
+        for k in candidates:
+            if k.number == number:
+                return k
+    return None
+
+
+def _words(text: str) -> str:
+    return re.sub(r"\s+", " ", re.sub(r"[^a-z0-9]+", " ", _normalize_for_match(text))).strip()
+
+
+def _section_number(section: str) -> str | None:
+    m = re.match(r"^\s*(\d+(?:\.\d+)*)\.?(?=\s|$)", _last_segment(section))
+    return m.group(1) if m else None
+
+
+def _last_segment(section: str) -> str:
+    return (section or "").split(">")[-1].strip()
+
+
+def _failed_compliance_checks(trace: Trace) -> list[str]:
+    """Data-driven: any successful tool result with a false `compliant` / `eligible*` flag.
+    Returns one line per failing tool naming the unmet criteria."""
+    failed: list[str] = []
+    for t in trace.tool_calls:
+        out = t.raw_output
+        if not t.ok or not isinstance(out, dict):
+            continue
+        flags = [k for k, v in out.items() if v is False and (k == "compliant" or k.startswith("eligible"))]
+        if not flags:
+            continue
+        criteria = [
+            str(c.get("criterion"))
+            for key in ("criteria", "checks")
+            for c in (out.get(key) or [])
+            if isinstance(c, dict) and c.get("met") is False
+        ]
+        failed.append(f"{t.tool}: " + (", ".join(criteria) if criteria else ", ".join(flags)))
+    return failed
 
 
 def _heading_core(section: str) -> str:

@@ -493,6 +493,131 @@ async def test_max_tool_rounds_forces_a_final_answer_without_tools():
     assert "[pto-policy § 4. Requesting PTO]" in result.answer
 
 
+@pytest.mark.asyncio
+async def test_parenthesized_title_citations_are_resolved_and_rewritten():
+    """Live run: the model wrote (PTO Policy § 4) and (PTO Policy > 4. Requesting PTO) instead of
+    [pto-policy § 4. Requesting PTO]. The resolver maps title/number references back to the
+    retrieved section and rewrites them to the canonical form."""
+    mcp = _pto_mcp()
+    answer = (
+        "**Policy facts**\n- Requests of 4+ days need 14 business days' notice (PTO Policy § 4).\n"
+        "- Over-balance requests are routed as exceptions (Paid Time Off Policy > 11.1 Requesting a Negative-Balance Exception).\n"
+        "- Carryover is capped [Paid Time Off (PTO) Policy > 3. Accrual Cap and Carryover].\n\n"
+        "**Recommendation**\n- Submit now.\n\nESCALATION: none"
+    )
+    llm = ScriptedLLM([intent_json("policy_question", search_query="PTO request notice"), text_response(answer)])
+    result = await Orchestrator(mcp, llm).run_turn("How much notice do I need for a week of PTO?")
+    assert "[pto-policy § 4. Requesting PTO]" in result.answer
+    assert "[pto-policy § 11.1 Requesting a Negative-Balance Exception]" in result.answer
+    assert "[pto-policy § 3. Accrual Cap and Carryover]" in result.answer
+    assert "(PTO Policy" not in result.answer
+    assert "answer_without_inline_citations" not in result.trace.guardrails_triggered
+    assert "citation_not_in_retrieved_sources" not in result.trace.guardrails_triggered
+    assert {c["section"] for c in result.citations} == {
+        "Paid Time Off (PTO) Policy > 4. Requesting PTO",
+        "Paid Time Off (PTO) Policy > 11. Procedures > 11.1 Requesting a Negative-Balance Exception",
+        "Paid Time Off (PTO) Policy > 3. Accrual Cap and Carryover",
+    }
+
+
+@pytest.mark.asyncio
+async def test_citation_to_a_section_that_was_not_retrieved_stays_flagged():
+    """Live run: the model cited [pto-policy § 1 (eligibility/onboarding)], lifted from a tool's
+    policy_reference field; no section 1 was retrieved. It must stay flagged, not be 'resolved'."""
+    mcp = _pto_mcp()
+    answer = (
+        "**Policy facts**\n- One PTO day is 8 hours [pto-policy § 1 (eligibility/onboarding)].\n"
+        "- Notice is 14 business days [pto-policy § 4. Requesting PTO].\n\nESCALATION: none"
+    )
+    llm = ScriptedLLM([intent_json("policy_question", search_query="PTO"), text_response(answer)])
+    result = await Orchestrator(mcp, llm).run_turn("How long is a PTO day?")
+    assert "citation_not_in_retrieved_sources" in result.trace.guardrails_triggered
+    assert "[pto-policy § 1 (eligibility/onboarding)]" in result.answer  # left as written, not rewritten
+    assert {c["section"] for c in result.citations} == {"Paid Time Off (PTO) Policy > 4. Requesting PTO"}
+
+
+def test_policy_reference_field_is_not_shown_to_the_model():
+    from agent.orchestrator import _compact_for_model
+    from mcp_server import tools as real_tools
+
+    out = real_tools.check_pto_balance("EMP-1001")
+    assert "policy_reference" in out
+    assert "policy_reference" not in _compact_for_model("check_pto_balance", out)
+
+
+@pytest.mark.asyncio
+async def test_prose_parentheses_with_greater_than_are_not_citations():
+    mcp = _pto_mcp()
+    answer = "**Policy facts**\n- Longer requests (more > 3 days) need 14 business days [pto-policy § 4. Requesting PTO].\n\nESCALATION: none"
+    llm = ScriptedLLM([intent_json("policy_question", search_query="PTO"), text_response(answer)])
+    result = await Orchestrator(mcp, llm).run_turn("How much notice?")
+    assert "citation_not_in_retrieved_sources" not in result.trace.guardrails_triggered
+    assert "(more > 3 days)" in result.answer
+
+
+@pytest.mark.asyncio
+async def test_failed_compliance_check_escalates_even_when_the_model_writes_none():
+    """Live run: both exception-case runs ended 'ESCALATION: none' although the compliance check
+    was non-compliant. The orchestrator's backstop decides from the data."""
+    mcp = _pto_mcp()
+    llm = ScriptedLLM(
+        [
+            intent_json("pto_request_guidance", needs_employee_data=True, search_query="PTO notice and balance rules"),
+            tool_calls_response(
+                ("check_pto_balance", {"employee_id": "EMP-1017"}),
+                ("check_policy_compliance", {"check_type": "pto_request", "employee_id": "EMP-1017", "requested_pto_days": 10, "requested_start_date": "2026-11-16"}),
+            ),
+            text_response(
+                "**Policy facts**\n- Notice is 14 business days [pto-policy § 4. Requesting PTO].\n\n"
+                "**Your situation**\n- You have 20 hours; the check is non-compliant.\n\n"
+                "**Recommendation**\n- Reduce the request.\n\nESCALATION: none"
+            ),
+        ]
+    )
+    result = await Orchestrator(mcp, llm).run_turn("EMP-1017 here. Can I take 10 days off starting 2026-11-16?")
+    trace = result.trace
+    assert trace.escalation == "human_review_recommended"
+    assert "compliance check not met" in trace.escalation_reason
+    assert "sufficient_balance" in trace.escalation_reason and "notice_window" in trace.escalation_reason
+    assert "escalation_backstop_applied" in trace.guardrails_triggered
+
+
+@pytest.mark.asyncio
+async def test_compliant_check_with_model_none_stays_none():
+    mcp = _pto_mcp()
+    llm = ScriptedLLM(
+        [
+            intent_json("pto_request_guidance", needs_employee_data=True, search_query="PTO notice"),
+            tool_calls_response(
+                ("check_policy_compliance", {"check_type": "pto_request", "employee_id": "EMP-1001", "requested_pto_days": 5, "requested_start_date": "2026-12-14"}),
+            ),
+            text_response("**Policy facts**\n- 14 days' notice [pto-policy § 4. Requesting PTO].\n\nESCALATION: none"),
+        ]
+    )
+    result = await Orchestrator(mcp, llm).run_turn("I'm EMP-1001, 5 days from 2026-12-14?")
+    assert result.trace.escalation == "none"
+    assert "escalation_backstop_applied" not in result.trace.guardrails_triggered
+
+
+@pytest.mark.asyncio
+async def test_trace_records_one_usage_entry_per_llm_call():
+    mcp = _pto_mcp()
+    llm = ScriptedLLM(
+        [
+            intent_json("pto_request_guidance", needs_employee_data=True, search_query="PTO notice"),
+            tool_calls_response(("check_pto_balance", {"employee_id": "EMP-1001"})),
+            text_response("**Policy facts**\n- 14 days [pto-policy § 4. Requesting PTO].\n\nESCALATION: none"),
+        ]
+    )
+    result = await Orchestrator(mcp, llm).run_turn("I'm EMP-1001, what's my balance and the notice rule?")
+    usage = result.trace.llm_usage
+    assert len(usage) == result.trace.llm_calls == 3
+    assert [u["purpose"] for u in usage] == ["intent", "tools_round_1", "tools_round_2"]
+    assert all("latency_ms" in u and "finish_reason" in u for u in usage)
+    assert "llm_usage" in result.to_dict()["trace"]
+    assert "llm calls:" in result.trace.to_text()
+
+
 # --- confirmation gating: the model can never confirm on its own -----------------------------
 
 

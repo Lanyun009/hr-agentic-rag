@@ -16,6 +16,7 @@ orchestrator never needs a real API key under pytest.
 from __future__ import annotations
 
 import json
+import time
 from dataclasses import dataclass, field
 from typing import Any, Protocol
 
@@ -37,6 +38,10 @@ class LLMResponse:
     finish_reason: str = ""
     usage: dict[str, int] = field(default_factory=dict)
     error: str | None = None
+    latency_ms: int = 0
+    # Provider rate-limit headers (Groq: x-ratelimit-*), kept so the trace can show whether a slow
+    # turn was the model thinking or the free tier throttling us.
+    rate_limit: dict[str, str] = field(default_factory=dict)
     # The raw assistant message in OpenAI format, so it can be appended to the running
     # conversation before the tool results (required for tool-call round trips).
     assistant_message: dict[str, Any] = field(default_factory=dict)
@@ -129,11 +134,41 @@ class GroqLLM:
             kwargs["tool_choice"] = "auto"
         if json_mode:
             kwargs["response_format"] = {"type": "json_object"}
+        t0 = time.time()
         try:
-            completion = self._get_client().chat.completions.create(**kwargs)
+            raw = self._get_client().chat.completions.with_raw_response.create(**kwargs)
+            completion = raw.parse()
+            headers = raw.headers
         except Exception as exc:  # auth, rate limit, network, bad request — all one graceful path
-            return LLMResponse(error=f"{type(exc).__name__}: {exc}")
-        return _normalize(completion)
+            return LLMResponse(error=f"{type(exc).__name__}: {exc}", latency_ms=int((time.time() - t0) * 1000))
+        resp = _normalize(completion)
+        resp.latency_ms = int((time.time() - t0) * 1000)
+        resp.rate_limit = _rate_limit_from_headers(headers)
+        return resp
+
+
+_RATE_LIMIT_HEADERS = {
+    "x-ratelimit-limit-tokens": "limit_tokens",
+    "x-ratelimit-remaining-tokens": "remaining_tokens",
+    "x-ratelimit-reset-tokens": "reset_tokens",
+    "x-ratelimit-limit-requests": "limit_requests",
+    "x-ratelimit-remaining-requests": "remaining_requests",
+    "retry-after": "retry_after",
+}
+
+
+def _rate_limit_from_headers(headers: Any) -> dict[str, str]:
+    out: dict[str, str] = {}
+    if headers is None:
+        return out
+    for header, key in _RATE_LIMIT_HEADERS.items():
+        try:
+            value = headers.get(header)
+        except Exception:
+            value = None
+        if value is not None:
+            out[key] = str(value)
+    return out
 
 
 def _normalize(completion: Any) -> LLMResponse:

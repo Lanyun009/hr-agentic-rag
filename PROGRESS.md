@@ -76,6 +76,17 @@ Status key: ⬜ not started · 🟡 in progress · ✅ done · 🔴 behind
   negative-balance exception, vp for blackout weeks, …). Suite: 111/111. Live re-run of both
   workflow-2 demos pending.
 
+- **11-4 (later):** Second live re-run (local) still failed the gate: citations drifted to
+  parentheses/titles `(PTO Policy § 4)`, the exception case still said `ESCALATION: none` twice,
+  one citation was copied from a tool's `policy_reference` prose, and turns took 57-110 s.
+  Fixes, each with a regression test: a citation *resolver* that maps title/number references
+  to the retrieved section and rewrites them canonically (unretrieved sections stay flagged);
+  a deterministic escalation backstop (non-compliant / not-eligible tool result ⇒
+  `human_review_recommended` even if the model wrote none); `policy_reference` stripped from
+  model-facing tool output; per-LLM-call tokens, latency and Groq `x-ratelimit-*` headers in
+  the trace to diagnose the latency (suspected free-tier TPM throttling + SDK retries).
+  Suite: 118/118. Live re-run pending.
+
 ## Pace check
 Behind by more than half a day? Cut scope in this order: stretch workflows → ablation breadth → UI polish. Never cut: 2 workflows, 5+ MCP tools, deploy, CI, eval metrics, docs, demo.
 

@@ -138,8 +138,16 @@ runs but answers in degraded mode (the trace shows the LLM error and the escalat
 tool-calling model works). gpt-oss is a reasoning model, so the agent sends `reasoning_effort=low`
 for it unless `LLM_REASONING_EFFORT` says otherwise, caps model-requested tool rounds at
 `MAX_TOOL_ROUNDS` (4), and flags `answer_truncated` in the trace if the completion hits
-`LLM_MAX_TOKENS`. Citations are normalized (full-width brackets, typographic hyphens) before they
-are matched back to retrieved sections. Expect roughly 20-40 s per workflow turn on the free tier.
+`LLM_MAX_TOKENS`. Citations the model writes in any of the spellings seen live
+(`[pto-policy § 4. Requesting PTO]`, `(PTO Policy § 4)`, `(PTO Policy > 4. Requesting PTO)`, full-width
+brackets, typographic hyphens) are resolved against the sections actually retrieved and rewritten
+to the canonical `[doc_id § Section]`; a reference to a section that was not retrieved is left as
+written and flagged `citation_not_in_retrieved_sources`. If a compliance check comes back
+non-compliant and the model still writes `ESCALATION: none`, the orchestrator overrides it
+(`escalation_backstop_applied`). Each trace lists every LLM call with tokens, latency and the
+provider's remaining-tokens header, so a slow turn can be attributed to the model or to
+free-tier throttling. Expect roughly 20-40 s per workflow turn on the free tier, more when
+throttled.
 
 ## Run locally
 ```bash
