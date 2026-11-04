@@ -17,11 +17,14 @@ GROQ_API_KEY: str = os.getenv("GROQ_API_KEY", "")
 # live run found Groq had retired the Llama model (404 model_not_found). gpt-oss-120b is on the
 # free tier and supports tool calling + JSON mode. Any Groq tool-calling model works via LLM_MODEL.
 LLM_MODEL: str = os.getenv("LLM_MODEL", "openai/gpt-oss-120b")
-# Optional. gpt-oss models are reasoning models; "low" | "medium" | "high" trades answer quality
-# for latency. Left unset by default so the provider default applies (measured in evaluation/).
+# gpt-oss models are reasoning models; "low" | "medium" | "high" trades answer quality for
+# latency. Unset here means: "low" for gpt-oss models (the live runs showed ~25-110 s turns at
+# the provider default), nothing sent for other models (which may reject the parameter).
 LLM_REASONING_EFFORT: str = os.getenv("LLM_REASONING_EFFORT", "").strip()
 LLM_TEMPERATURE: float = float(os.getenv("LLM_TEMPERATURE", "0"))
-LLM_MAX_TOKENS: int = int(os.getenv("LLM_MAX_TOKENS", "1024"))
+# On Groq, a reasoning model's thinking tokens count toward this cap; 1024 truncated one live
+# workflow-2 answer mid-sentence, so the default is 2048.
+LLM_MAX_TOKENS: int = int(os.getenv("LLM_MAX_TOKENS", "2048"))
 LLM_TIMEOUT_SECONDS: float = float(os.getenv("LLM_TIMEOUT_SECONDS", "60"))
 LLM_MAX_RETRIES: int = int(os.getenv("LLM_MAX_RETRIES", "2"))
 
@@ -38,8 +41,10 @@ RETRIEVAL_K: int = int(os.getenv("RETRIEVAL_K", "5"))
 
 # --- Agent loop ------------------------------------------------------------------------------
 # Hard cap on tool-calling rounds per user turn (each round = one LLM call that may request
-# one or more tools). Workflow 1 needs 2-3 rounds; the cap is a runaway guard, not a budget.
-MAX_TOOL_ROUNDS: int = int(os.getenv("MAX_TOOL_ROUNDS", "6"))
+# one or more tools). Both workflows need 1-2 rounds after the orchestrator's own pre-search;
+# the first live runs showed gpt-oss happily spending 6 rounds on confirmatory lookups, so the
+# cap is deliberately tight. When it is hit, the model is asked to answer without tools.
+MAX_TOOL_ROUNDS: int = int(os.getenv("MAX_TOOL_ROUNDS", "4"))
 # How much of each tool's raw JSON output is fed back to the model (chars). Keeps every turn
 # well inside Groq's free-tier tokens-per-minute budget; the full output still goes in the trace.
 TOOL_OUTPUT_MAX_CHARS: int = int(os.getenv("TOOL_OUTPUT_MAX_CHARS", "6000"))

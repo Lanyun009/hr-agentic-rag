@@ -28,6 +28,7 @@ from __future__ import annotations
 import json
 import re
 import time
+import unicodedata
 from dataclasses import dataclass
 from typing import Any
 
@@ -214,7 +215,7 @@ class Orchestrator:
             return self._finish(prompts.LLM_UNAVAILABLE_ANSWER, state, trace)
 
         # 6. Post-process: escalation line, citation check, answer basis, escalation decision.
-        answer, model_escalation = _split_escalation(answer_text)
+        answer, model_escalation = _split_escalation(_normalize_brackets(answer_text))
         cited = _mark_citations(answer, trace)
         trace.answer_basis = self._answer_basis(trace)
         self._decide_escalation(trace, state, band, model_escalation)
@@ -332,6 +333,8 @@ class Orchestrator:
                 return "", f"llm_error: {resp.error}"
             if not resp.tool_calls:
                 if resp.content:
+                    if resp.finish_reason == "length":
+                        trace.guardrail("answer_truncated")
                     return resp.content, None
                 break  # empty answer -> fall through to an explicit synthesis call
             messages.append(resp.assistant_message)
@@ -364,6 +367,8 @@ class Orchestrator:
         resp = self.llm.chat(messages, tools=None)
         if not resp.ok:
             return "", f"llm_error: {resp.error}"
+        if resp.finish_reason == "length":
+            trace.guardrail("answer_truncated")
         return resp.content or "I wasn't able to compose an answer from the information gathered.", None
 
     # ------------------------------------------------------------------ MCP call --------
@@ -599,14 +604,15 @@ def _split_escalation(answer_text: str) -> tuple[str, str | None]:
 def _mark_citations(answer: str, trace: Trace) -> list[dict[str, Any]]:
     """Mark which retrieved sources the answer actually cites; flag citations that point
     outside the retrieved set (a hallucinated reference) as a guardrail event."""
-    refs = _CITATION_RE.findall(answer or "")
+    refs = _CITATION_RE.findall(_normalize_brackets(answer or ""))
     unknown = 0
     for doc_id, section in refs:
-        section_l = section.strip().lower()
+        section_l = _normalize_for_match(section)
         matched = False
         for src in trace.sources:
+            src_section = _normalize_for_match(src.section)
             if src.doc_id.lower() == doc_id.lower() and (
-                section_l in src.section.lower() or src.section.lower() in section_l or _heading_core(section_l) in src.section.lower()
+                section_l in src_section or src_section in section_l or _heading_core(section_l) in src_section
             ):
                 src.cited_in_answer = True
                 matched = True
@@ -627,6 +633,26 @@ def _mark_citations(answer: str, trace: Trace) -> list[dict[str, Any]]:
 def _heading_core(section: str) -> str:
     """'2. Eligibility for Fully Remote Status' -> 'eligibility for fully remote status'"""
     return re.sub(r"^\s*[\d.]+\s*", "", section.split(">")[-1]).strip().lower()
+
+
+_BRACKET_MAP = str.maketrans({"【": "[", "】": "]", "［": "[", "］": "]"})
+_DASHES = dict.fromkeys(map(ord, "\u2010\u2011\u2012\u2013\u2014\u2015\u2212"), "-")
+_QUOTES = {0x2018: "'", 0x2019: "'", 0x201C: '"', 0x201D: '"'}
+
+
+def _normalize_brackets(text: str) -> str:
+    """Models sometimes emit full-width brackets around citations (seen live with gpt-oss:
+    【pto-policy § 4. Requesting PTO】). Map them to ASCII so the citation parser, the UI, and
+    the evaluation all see one format. Nothing else in the answer is touched."""
+    return (text or "").translate(_BRACKET_MAP)
+
+
+def _normalize_for_match(text: str) -> str:
+    """Comparison form for section headings: NFKC, typographic dashes/quotes -> ASCII,
+    whitespace collapsed, lower-cased. Fixes false 'citation not in retrieved sources' flags
+    when the model writes a non-breaking hyphen (U+2011) where the heading has '-'."""
+    t = unicodedata.normalize("NFKC", text or "").translate(_DASHES).translate(_QUOTES)
+    return re.sub(r"\s+", " ", t).strip().lower()
 
 
 def _describe_proposal(args: dict[str, Any]) -> str:

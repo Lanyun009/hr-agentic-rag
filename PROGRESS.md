@@ -63,6 +63,19 @@ Status key: ⬜ not started · 🟡 in progress · ✅ done · 🔴 behind
   (balance → compliance check with days/start date → notice/blackout rules; ask for missing
   dates rather than guess; offer a draft email), two CLI demos, 3 tests. Suite: 108/108.
 
+- **11-4:** Live runs of workflow 2 (from the local machine) exposed four gaps, all fixed with
+  tests: (1) gpt-oss wrote citations in full-width 【】 brackets, which the parser didn't
+  recognize → brackets normalized before parsing + prompt requires ASCII `[ ]`; (2) a
+  non-breaking hyphen (U+2011) in a cited heading caused a false "citation not in retrieved
+  sources" flag → NFKC/dash/quote normalization in the matcher; (3) the model spent up to 6
+  extra confirmatory tool calls (110 s turn) and one answer was truncated at 1024 tokens →
+  `MAX_TOOL_ROUNDS` 6→4, `LLM_MAX_TOKENS` 1024→2048, `reasoning_effort=low` by default for
+  gpt-oss, a tool-economy rule in the prompt, and an `answer_truncated` trace flag; (4) the
+  over-balance/short-notice PTO case never escalated → rule 9 now defines when ESCALATION is
+  `none` vs. names the party whose exception the policy requires (people_ops for a
+  negative-balance exception, vp for blackout weeks, …). Suite: 111/111. Live re-run of both
+  workflow-2 demos pending.
+
 ## Pace check
 Behind by more than half a day? Cut scope in this order: stretch workflows → ablation breadth → UI polish. Never cut: 2 workflows, 5+ MCP tools, deploy, CI, eval metrics, docs, demo.
 

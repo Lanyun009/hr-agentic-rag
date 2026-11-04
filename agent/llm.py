@@ -121,8 +121,9 @@ class GroqLLM:
         }
         if config.SEED is not None:
             kwargs["seed"] = config.SEED  # best-effort determinism; Groq honours it per model
-        if config.LLM_REASONING_EFFORT:
-            kwargs["reasoning_effort"] = config.LLM_REASONING_EFFORT
+        effort = config.LLM_REASONING_EFFORT or ("low" if "gpt-oss" in self.model.lower() else "")
+        if effort:
+            kwargs["reasoning_effort"] = effort
         if tools:
             kwargs["tools"] = tools
             kwargs["tool_choice"] = "auto"

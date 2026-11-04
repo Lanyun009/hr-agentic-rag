@@ -135,7 +135,11 @@ python -m agent.cli --demo guardrails                        # refusal, missing 
 The CLI needs `GROQ_API_KEY` in the environment or `.env`; without a valid key the agent still
 runs but answers in degraded mode (the trace shows the LLM error and the escalation decision).
 `LLM_MODEL` defaults to `openai/gpt-oss-120b` (Groq retired `llama-3.3-70b-versatile`; any Groq
-tool-calling model works). A workflow turn takes ~20-25 s on the free tier with 4 LLM calls.
+tool-calling model works). gpt-oss is a reasoning model, so the agent sends `reasoning_effort=low`
+for it unless `LLM_REASONING_EFFORT` says otherwise, caps model-requested tool rounds at
+`MAX_TOOL_ROUNDS` (4), and flags `answer_truncated` in the trace if the completion hits
+`LLM_MAX_TOKENS`. Citations are normalized (full-width brackets, typographic hyphens) before they
+are matched back to retrieved sections. Expect roughly 20-40 s per workflow turn on the free tier.
 
 ## Run locally
 ```bash

@@ -64,8 +64,8 @@ def tool_calls_response(*calls: tuple[str, dict[str, Any]]) -> LLMResponse:
     )
 
 
-def text_response(text: str) -> LLMResponse:
-    return LLMResponse(content=text, finish_reason="stop", assistant_message={"role": "assistant", "content": text})
+def text_response(text: str, finish_reason: str = "stop") -> LLMResponse:
+    return LLMResponse(content=text, finish_reason=finish_reason, assistant_message={"role": "assistant", "content": text})
 
 
 class ScriptedLLM:

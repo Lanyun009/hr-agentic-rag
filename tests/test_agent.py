@@ -431,6 +431,68 @@ async def test_workflow2_missing_dates_reports_balance_and_asks_instead_of_guess
     assert question in user_msgs[-1]["content"]
 
 
+# --- robustness to live-model quirks (seen with gpt-oss-120b on Groq) --------------------------
+
+
+@pytest.mark.asyncio
+async def test_fullwidth_brackets_and_unicode_hyphens_in_citations_still_match():
+    """Live run: the model wrote 【pto-policy § 11.1 Requesting a Negative\u2011Balance Exception】 with
+    full-width brackets and a non-breaking hyphen; the real section has ASCII brackets and '-'."""
+    mcp = _pto_mcp()
+    answer = (
+        "**Policy facts**\n- Over-balance requests go to People Operations as a negative-balance exception "
+        "【pto-policy § 11.1 Requesting a Negative\u2011Balance Exception】.\n- Notice is 14 business days "
+        "【pto-policy § 4. Requesting PTO】.\n\n**Recommendation**\n- Talk to your manager.\n\n"
+        "**ESCALATION:** people_ops - negative-balance exception"
+    )
+    llm = ScriptedLLM([intent_json("policy_question", search_query="negative balance PTO exception"), text_response(answer)])
+    result = await Orchestrator(mcp, llm).run_turn("What happens if I request more PTO than I have?")
+    assert "citation_not_in_retrieved_sources" not in result.trace.guardrails_triggered
+    assert "answer_without_inline_citations" not in result.trace.guardrails_triggered
+    cited = {c["section"] for c in result.citations}
+    assert "Paid Time Off (PTO) Policy > 11. Procedures > 11.1 Requesting a Negative-Balance Exception" in cited
+    assert "Paid Time Off (PTO) Policy > 4. Requesting PTO" in cited
+    assert "【" not in result.answer and "[pto-policy § 4. Requesting PTO]" in result.answer
+    assert "ESCALATION" not in result.answer
+    assert result.trace.escalation == "human_review_recommended" and "people_ops" in result.trace.escalation_reason
+
+
+@pytest.mark.asyncio
+async def test_truncated_answer_is_flagged_in_the_trace():
+    mcp = _pto_mcp()
+    llm = ScriptedLLM(
+        [
+            intent_json("policy_question", search_query="PTO notice"),
+            text_response("**Policy facts**\n- Requests of 4 or more days need 14 business days [pto-policy § 4. Requesting PTO]. The manager then", finish_reason="length"),
+        ]
+    )
+    result = await Orchestrator(mcp, llm).run_turn("How much notice do I need for PTO?")
+    assert "answer_truncated" in result.trace.guardrails_triggered
+
+
+@pytest.mark.asyncio
+async def test_max_tool_rounds_forces_a_final_answer_without_tools():
+    mcp = _pto_mcp()
+    sections = ["Accrual", "Carryover", "Requesting", "Blackout", "Payout", "Notice"]
+    responses = [intent_json("policy_question", search_query="PTO rules")]
+    # Script exactly MAX_TOOL_ROUNDS tool-requesting rounds; the orchestrator must then stop
+    # offering tools and ask for the answer.
+    responses += [
+        tool_calls_response(("get_policy_section", {"doc_id": "pto-policy", "section": sec}))
+        for sec in sections[: config.MAX_TOOL_ROUNDS]
+    ]
+    responses += [text_response("**Policy facts**\n- See [pto-policy § 4. Requesting PTO].\n\nESCALATION: none")]
+    llm = ScriptedLLM(responses)
+    result = await Orchestrator(mcp, llm).run_turn("Tell me everything about PTO.")
+    assert "max_tool_rounds_reached" in result.trace.guardrails_triggered
+    # pre-search + at most MAX_TOOL_ROUNDS model-requested calls
+    assert len(result.trace.tool_calls) == 1 + config.MAX_TOOL_ROUNDS
+    # the final (synthesis) call was made with tools withheld
+    assert llm.calls[-1]["tools"] is None
+    assert result.trace.llm_calls == 1 + config.MAX_TOOL_ROUNDS + 1
+    assert "[pto-policy § 4. Requesting PTO]" in result.answer
+
+
 # --- confirmation gating: the model can never confirm on its own -----------------------------
 
 

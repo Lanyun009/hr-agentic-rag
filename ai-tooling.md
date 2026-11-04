@@ -95,6 +95,18 @@ prompt rather than by changing the parser). Workflow 2 (PTO request guidance) wa
 the cloud session with the same pattern — prompt guidance, CLI demos, scripted-model tests
 against the real tool functions — ready for its own live run.
 
+**2026-11-04, pass 6 — Hardening against live-model quirks (Claude Code, local + cloud).**
+The local session ran both workflow-2 demos three times and reported, per check: full-width
+citation brackets, a Unicode-hyphen false positive in the citation matcher (traced to the
+codepoint: U+2011 vs U+002D), 5-7 tool calls per turn with one answer truncated, and no
+escalation on the over-balance case. The cloud session turned each finding into a fix plus a
+regression test rather than a prompt-only patch: parser-side normalization (so the guardrail
+can't false-flag a correct citation again), tighter loop limits with an explicit
+`answer_truncated` flag, `reasoning_effort=low` for gpt-oss, and concrete escalation criteria in
+the prompt. The decision to normalize in code rather than just instruct the model was
+deliberate: the model may still write 【】 or U+2011 occasionally, and the evaluation's
+citation-accuracy metric must not depend on that.
+
 ## What worked well
 - Letting Claude Code actually run the RAG pipeline (dry-run chunk counts, then a full embed
   + Chroma build, then live retrieval queries) caught two real bugs before they shipped:
@@ -144,6 +156,10 @@ against the real tool functions — ready for its own live run.
 - Running the live demo from a local session while the cloud session kept building meant the
   missing cloud secret never blocked progress; the two sessions coordinated through git only.
 
+- Having the local session run each live demo several times before reporting separated
+  consistent behaviour (no escalation, extra tool calls) from one-off noise, which made the fixes
+  targeted instead of speculative.
+
 ## What didn't
 - The first corpus draft was noticeably short (~7.5k words, ~15-24 "pages" depending on
   density assumption) against the 30–120 page requirement; needed a deliberate word-count
@@ -153,3 +169,6 @@ against the real tool functions — ready for its own live run.
   over the real MCP server and is labelled as such.
 - The pinned default model silently went away between sessions; a model name in `.env.example`
   is a dependency like any other and needs the same "is it still there?" check at run time.
+- The first prompt revision ("attribute these to the record or the check") was read by the
+  model as an invitation to write bracketed tool-name references; prompt wording that names a
+  *format* needs to say what not to do as explicitly as what to do.
