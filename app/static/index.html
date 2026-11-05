@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Northwind Labs HR Assistant</title>
+<style>
+  :root { --bg:#f6f7f9; --panel:#fff; --ink:#1f2328; --muted:#636c76; --line:#d0d7de; --accent:#0969da; --warn:#9a6700; --bad:#cf222e; --ok:#1a7f37; }
+  * { box-sizing: border-box; }
+  body { margin:0; font: 15px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; color:var(--ink); background:var(--bg); }
+  header { display:flex; align-items:center; gap:16px; padding:12px 20px; background:var(--panel); border-bottom:1px solid var(--line); }
+  header h1 { font-size:17px; margin:0; }
+  header .status { font-size:13px; color:var(--muted); }
+  header .status b { color:var(--ok); } header .status b.bad { color:var(--bad); }
+  main { display:grid; grid-template-columns: 1fr 420px; gap:16px; padding:16px 20px; max-width:1400px; margin:0 auto; }
+  @media (max-width: 960px) { main { grid-template-columns: 1fr; } }
+  .panel { background:var(--panel); border:1px solid var(--line); border-radius:8px; }
+  #chat { display:flex; flex-direction:column; min-height: calc(100vh - 110px); }
+  #messages { flex:1; overflow:auto; padding:16px; display:flex; flex-direction:column; gap:12px; }
+  .msg { max-width: 92%; padding:10px 14px; border-radius:10px; white-space:pre-wrap; }
+  .msg.user { align-self:flex-end; background:#ddf4ff; }
+  .msg.assistant { align-self:flex-start; background:#f6f8fa; border:1px solid var(--line); }
+  .msg.assistant .cites { margin-top:10px; border-top:1px dashed var(--line); padding-top:8px; font-size:13px; }
+  .cite { margin:6px 0; } .cite .key { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; color:var(--accent); }
+  .cite .snip { color:var(--muted); }
+  .badge { display:inline-block; font-size:12px; padding:2px 8px; border-radius:999px; border:1px solid var(--line); margin-right:6px; }
+  .badge.esc-none { color:var(--ok); } .badge.esc-clarify, .badge.esc-weak_evidence, .badge.esc-confirmation_required { color:var(--warn); }
+  .badge.esc-refuse_out_of_scope, .badge.esc-human_review_recommended { color:var(--bad); }
+  #pending { display:none; margin:0 16px; padding:10px 14px; border:1px solid #d4a72c; background:#fff8c5; border-radius:8px; }
+  #pending button { margin-left:8px; }
+  form { display:flex; gap:8px; padding:12px 16px; border-top:1px solid var(--line); }
+  input[type=text] { flex:1; padding:10px 12px; border:1px solid var(--line); border-radius:6px; font-size:15px; }
+  input#emp { flex:0 0 130px; font-family: ui-monospace, Menlo, monospace; }
+  button { padding:9px 14px; border:1px solid var(--line); background:#f6f8fa; border-radius:6px; cursor:pointer; font-size:14px; }
+  button.primary { background:var(--accent); color:#fff; border-color:var(--accent); }
+  button:disabled { opacity:.5; cursor:default; }
+  #side { display:flex; flex-direction:column; gap:12px; }
+  .box { padding:12px 14px; }
+  .box h2 { font-size:14px; margin:0 0 8px; color:var(--muted); text-transform:uppercase; letter-spacing:.04em; }
+  .demos button { display:block; width:100%; text-align:left; margin:6px 0; }
+  .demos small { display:block; color:var(--muted); font-weight:normal; }
+  #trace { font: 12.5px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; white-space:pre-wrap; overflow:auto; max-height:60vh; color:#24292f; }
+  .muted { color:var(--muted); font-size:13px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Northwind Labs HR Assistant</h1>
+  <span class="status" id="status">checking health…</span>
+</header>
+<main>
+  <section class="panel" id="chat">
+    <div id="messages">
+      <div class="msg assistant">Hi! Ask an HR policy question, or include your employee ID (e.g. EMP-1003) for anything about your own records. All data here is synthetic. Try a demo on the right.</div>
+    </div>
+    <div id="pending">
+      <span id="pending-text"></span>
+      <button id="confirm">Yes, go ahead</button>
+      <button id="cancel">No, cancel</button>
+    </div>
+    <form id="form">
+      <input id="emp" type="text" placeholder="EMP-1001 (optional)" autocomplete="off">
+      <input id="input" type="text" placeholder="Ask about PTO, remote work, benefits…" autocomplete="off" required>
+      <button class="primary" id="send" type="submit">Send</button>
+      <button id="reset" type="button" title="Start a new conversation">New chat</button>
+    </form>
+  </section>
+  <aside id="side">
+    <div class="panel box demos">
+      <h2>Demo tasks</h2>
+      <div id="demos" class="muted">loading…</div>
+    </div>
+    <div class="panel box">
+      <h2>Operational trace <span class="muted" id="trace-meta"></span></h2>
+      <div id="trace" class="muted">Send a message to see which tools the agent called, the sources it used, the guardrails that fired, and the escalation decision.</div>
+    </div>
+  </aside>
+</main>
+<script src="/static/app.js"></script>
+</body>
+</html>

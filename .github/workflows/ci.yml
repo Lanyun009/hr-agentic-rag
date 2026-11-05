@@ -1,0 +1,61 @@
+name: CI
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: install · import check · ingest · tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Cache the ONNX embedding model bundle
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/chroma
+          key: chroma-onnx-all-MiniLM-L6-v2-v1
+
+      - name: Install
+        run: pip install -r requirements.txt
+
+      - name: Import / start check
+        # Every entry point must import without a GROQ key or an index present.
+        run: python -c "import app.main, agent.orchestrator, agent.cli, mcp_server.server, rag.ingest; print('imports ok')"
+
+      - name: Build the Chroma index from corpus/
+        run: python -m rag.ingest
+
+      - name: Tests (unit + app-start + MCP discovery/call over stdio)
+        env:
+          GROQ_API_KEY: ""   # tests never call the live model
+        run: python -m pytest -q
+
+  deploy:
+    name: deploy to Render (main only, after green tests)
+    needs: test
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Trigger the Render deploy hook
+        env:
+          RENDER_DEPLOY_HOOK_URL: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
+        run: |
+          if [ -z "$RENDER_DEPLOY_HOOK_URL" ]; then
+            echo "RENDER_DEPLOY_HOOK_URL secret not set; skipping deploy."
+            exit 0
+          fi
+          curl -fsS -X POST "$RENDER_DEPLOY_HOOK_URL"
+          echo "Deploy triggered."

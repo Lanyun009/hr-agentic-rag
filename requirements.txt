@@ -8,7 +8,11 @@ python-dotenv==1.2.4
 mcp==2.3.0
 groq==1.7.0
 chromadb==1.5.9
-sentence-transformers==6.2.0
+# Embeddings: all-MiniLM-L6-v2 via Chroma's bundled ONNX export (onnxruntime + tokenizers come
+# with chromadb). sentence-transformers/torch were dropped on 2026-11-05: same model and scores,
+# ~650 MB less resident memory, which the 512 MB Render free tier requires. See rag/embeddings.py.
+tokenizers==0.23.3
+numpy==2.5.3
 beautifulsoup4==4.15.0
 markdown==3.11.2
 pyyaml==6.0.3

@@ -8,8 +8,8 @@ Status key: ⬜ not started · 🟡 in progress · ✅ done · 🔴 behind
 | 11-2 → 11-4 | Corpus + mock_data + RAG ingestion/retrieval/citations/guardrails | ✅ | 11-3 | Corpus, mock_data, rag/ done 11-2; citation rendering + out-of-corpus threshold guardrail done 11-3 in the agent layer |
 | 11-5 → 11-7 | MCP server (8 tools) + client, agent loop, workflow 1 | ✅ | 11-3 | Server + client 11-2; agent loop, guardrails, trace, CLI 11-3; workflow 1 verified live on 11-3 from the local machine (Groq had retired `llama-3.3-70b-versatile`; switched to `openai/gpt-oss-120b`). Cloud env still needs a valid `GROQ_API_KEY` |
 | 11-8 | Workflow 2, failure handling, mock-action confirmation | ✅ | 11-5 | Built 11-3; verified live 11-5 after three hardening rounds (citation resolver + lookup verification, escalation backstop, loop limits). Live traces in docs/ |
-| 11-9 | /chat + /health, chat UI, first Render deploy | ⬜ | | Watch 512 MB RAM limit |
-| 11-10 | Tests (app start + MCP discovery) + GitHub Actions | ⬜ | | |
+| 11-9 | /chat + /health, chat UI, first Render deploy | 🟡 | | App + UI + 9 tests done 11-5 (ahead of plan). Memory check found the torch stack at 940 MB RSS → switched embeddings to Chroma's ONNX MiniLM (identical scores, ~250 MB). `render.yaml` written; Render service + first deploy pending |
+| 11-10 | Tests (app start + MCP discovery) + GitHub Actions | 🟡 | | App-start test (real subprocess) + MCP discovery test exist; `.github/workflows/ci.yml` written 11-5 (test job + deploy-on-green job); first run pending push |
 | 11-11 → 11-12 | Eval set, metrics, latency p50/p95, ablation | ⬜ | | |
 | 11-13 | Docs, diagram, demo rehearsal | ⬜ | | |
 | 11-14 | Record demo, share repo with `quantic-grader` | ⬜ | | |
@@ -104,6 +104,19 @@ Status key: ⬜ not started · 🟡 in progress · ✅ done · 🔴 behind
   chunks ~880, reminder ~85) and cut it: compact system prompt (same rules), tool descriptions
   trimmed to 200 chars and schema noise (`title`, nullable `anyOf`, null defaults) stripped for the model only, RAG payload reduced
   to doc_id/section/text/score. Budget test added so it can't regrow. Live re-measure pending.
+
+- **11-5 (evening):** Built the FastAPI app (`app/main.py`: lifespan-managed MCP subprocess,
+  in-memory sessions with per-session locks, `/chat`, `/health`, `/api/demos`, static UI with
+  demo buttons, citations, pending-action Confirm/Cancel, trace panel) + 9 tests incl. the
+  real-subprocess app-start smoke test. Measured memory for Render: the MCP subprocess hit
+  **940 MB** RSS with torch + sentence-transformers — double the free tier. Side-by-side check
+  showed Chroma's bundled ONNX export of the same all-MiniLM-L6-v2 gives identical cosine
+  scores (to 4 decimals, incl. a 150-token text) at ~250 MB, so `rag/embeddings.py` now uses
+  it and torch/sentence-transformers left `requirements.txt`. Caught one trap on the way: the
+  bundle's tokenizer.json has padding/truncation fixed at 128, so token counts came back as
+  128 for everything (252 chunks instead of 233) until padding/truncation were disabled for
+  counting. Index rebuilt: 233 chunks, same as before. Wrote `render.yaml`
+  (`autoDeployTrigger: off`) and `.github/workflows/ci.yml` (test job → deploy hook on green).
 
 ## Pace check
 Behind by more than half a day? Cut scope in this order: stretch workflows → ablation breadth → UI polish. Never cut: 2 workflows, 5+ MCP tools, deploy, CI, eval metrics, docs, demo.

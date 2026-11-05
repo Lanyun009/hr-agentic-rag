@@ -143,6 +143,22 @@ to the same rules in half the space, trimmed tool descriptions for the model onl
 server keeps its docstrings), stripped schema-generator `title` noise, and slimmed the RAG
 payload, then pinned the result with a budget test so later prompt edits can't silently undo it.
 
+**2026-11-05, pass 10 — Web app, and the memory wall (Claude Code, cloud).**
+Before writing the app, Claude Code measured what the deployment would actually need: a
+bare FastAPI process (~75 MB) and the MCP subprocess after its first search (**940 MB** with
+the torch stack). Rather than hope the Render free tier (512 MB) would cope, it tested the
+alternative that keeps the same model: Chroma's bundled ONNX export of all-MiniLM-L6-v2. The
+check was done side by side in fresh processes — identical cosine similarities to four decimals,
+including a 150-token text to confirm both runtimes truncate at 256 — at 251 MB. The swap then
+exposed a subtle bug: the bundle's `tokenizer.json` carries padding/truncation fixed at 128, so
+the chunker's token counter returned 128 for every input and the corpus silently re-chunked
+into 252 pieces. The existing chunking tests caught it (one asserted a count, one asserted a
+bullet block wasn't mangled), and disabling padding/truncation for counting restored 233
+chunks exactly. The app itself was written with injectable LLM and MCP factories so its tests
+run on the scripted model and the in-process MCP double, plus one real-subprocess start test.
+A subagent read Render's blueprint spec and caught that `autoDeploy` is deprecated in favour
+of `autoDeployTrigger`.
+
 ## What worked well
 - Letting Claude Code actually run the RAG pipeline (dry-run chunk counts, then a full embed
   + Chroma build, then live retrieval queries) caught two real bugs before they shipped:
@@ -207,6 +223,12 @@ payload, then pinned the result with a budget test so later prompt edits can't s
 - Instrumenting before optimizing: the rate-limit headers turned a vague "it's slow" into
   "these three calls each waited for the minute window", and the char-per-token calibration
   against a real call made the prompt budget a number rather than a guess.
+
+- Measuring memory before deploying, and verifying the replacement embedder numerically rather
+  than by reputation, turned a likely out-of-memory surprise on Render into a one-hour change
+  with an identical retrieval result.
+- Keeping the old chunking tests strict (exact counts, exact text) is what made the 128-token
+  padding trap visible immediately.
 
 ## What didn't
 - The first corpus draft was noticeably short (~7.5k words, ~15-24 "pages" depending on

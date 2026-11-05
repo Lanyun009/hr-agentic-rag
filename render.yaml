@@ -1,0 +1,31 @@
+# Render Blueprint: one free-tier web service. Deploys are NOT triggered by Render on push;
+# GitHub Actions (.github/workflows/ci.yml) calls the service's deploy hook only after the test
+# job is green ("deploy only if green"). The deploy hook URL lives in the GitHub secret
+# RENDER_DEPLOY_HOOK_URL; GROQ_API_KEY is set in the Render dashboard (never in the repo).
+#
+# Memory: the web process stays ~80 MB; the MCP server subprocess (ONNX MiniLM + Chroma) is
+# ~250 MB — together well under the free tier's 512 MB. The index and the ~80 MB ONNX bundle are
+# built/downloaded during the build step so the first request doesn't pay for them.
+services:
+  - type: web
+    name: hr-agentic-rag
+    runtime: python
+    plan: free
+    region: oregon
+    buildCommand: pip install -r requirements.txt && python -m rag.ingest
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT --workers 1
+    healthCheckPath: /health
+    autoDeployTrigger: off   # Render never auto-deploys; CI's deploy job calls the deploy hook after tests pass
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.11.9"
+      - key: GROQ_API_KEY
+        sync: false
+      - key: LLM_MODEL
+        value: openai/gpt-oss-120b
+      - key: LLM_REASONING_EFFORT
+        value: low
+      - key: WARMUP_ON_START
+        value: "1"
+      - key: SESSION_TTL_SECONDS
+        value: "3600"

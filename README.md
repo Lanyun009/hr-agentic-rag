@@ -39,8 +39,11 @@ cp .env.example .env   # add GROQ_API_KEY
   with the embedding model's own tokenizer, comfortably under MiniLM's 256-token limit),
   with a 40-token overlap carried across chunk boundaries inside long sections. See the
   module docstring for the full rationale.
-- `embeddings.py` — wraps `sentence-transformers/all-MiniLM-L6-v2`; shared by ingest and
-  query time so vectors are always comparable.
+- `embeddings.py` — `all-MiniLM-L6-v2` run with ONNX Runtime through the export Chroma bundles
+  (same weights and scores as the sentence-transformers version; ~250 MB resident instead of
+  ~900 MB and no torch install, which is what fits the 512 MB Render free tier). Shared by
+  ingest and query time so vectors are always comparable; the chunker's token cap uses the
+  model's own tokenizer from the same bundle.
 - `ingest.py` — builds the persistent Chroma index from `corpus/`. Deterministic: parsing,
   chunking, and the embedding model's forward pass have no randomness, so rebuilding from an
   unchanged corpus reproduces the same index.
@@ -154,12 +157,42 @@ second, one that doesn't waits ~25 s for the reset. The fixed part of every call
 + tool payload) is therefore kept to ~1.3k tokens (budget-tested), tool descriptions are trimmed
 for the model only, and the RAG payload carries just doc_id/section/text/score.
 
+## Web app (`app/`)
+FastAPI, one process plus the MCP server subprocess it launches at startup. The web process never
+loads the embedding model; retrieval happens inside the MCP subprocess.
+
+| Route | What it returns |
+|---|---|
+| `GET /` | Chat UI: demo-task buttons, answers with citations and snippets, a pending-action banner with Confirm/Cancel, and the operational trace panel |
+| `POST /chat` | `{"message", "session_id"?, "employee_id"?}` → `answer`, `citations` (doc_id, title, section, snippet, score), `pending_action`, `trace`, `session_id` |
+| `GET /health` | app version/uptime, MCP connection + discovered tools, index presence + warm flag, LLM model/configured, session count (503 if the MCP server is down) |
+| `GET /api/demos` | the scripted demo conversations the UI offers |
+| `DELETE /chat/{session_id}` | forget a conversation |
+
+Reproduce the two demo tasks with curl (replace the host for the deployed app):
+```bash
+# Workflow 1 — remote work eligibility (new hire inside the 90-day window)
+curl -s localhost:8000/chat -H 'content-type: application/json' \
+  -d '{"message": "Hi, I am EMP-1003. Can I switch to fully remote?"}' | python -m json.tool
+```
+```bash
+# Workflow 2 — PTO request guidance (two turns share a session; the second confirms nothing here,
+# it just shows state carrying over)
+SID=$(curl -s localhost:8000/chat -H 'content-type: application/json' \
+  -d '{"message": "I am EMP-1001. Can I take 5 days of PTO starting 2026-12-14?"}' | python -c 'import sys,json;print(json.load(sys.stdin)["session_id"])')
+curl -s localhost:8000/chat -H 'content-type: application/json' \
+  -d "{\"message\": \"What if I only gave one week of notice?\", \"session_id\": \"$SID\"}" | python -m json.tool
+```
+Mock actions: when the agent proposes a ticket, the response carries `pending_action` and the
+trace says `confirmation_required`; sending `"yes, go ahead"` in the same session creates the
+mock record, anything else drops the proposal.
+
 ## Run locally
 ```bash
 python -m rag.ingest          # build the Chroma index from corpus/ (~230 chunks, ~5-25s)
 python -m rag.retrieve "How many weeks of parental leave do I get?"   # quick manual check
 python -m agent.cli      # try the agent from the terminal (see Agent section)
-uvicorn app.main:app --reload # http://localhost:8000 (not built yet)
+uvicorn app.main:app --reload # http://localhost:8000 — UI, /chat, /health
 ```
 
 ## Tests & evaluation
@@ -169,7 +202,19 @@ python -m evaluation.run_eval
 ```
 
 ## Deployment
-_TBD — Render free tier via `render.yaml`._
+Single free-tier Render web service described by `render.yaml`: build = `pip install` +
+`python -m rag.ingest` (the index and the ~80 MB ONNX model bundle are produced at build time),
+start = `uvicorn app.main:app`, health check `/health`. Render auto-deploy is off; the GitHub
+Actions `deploy` job calls the service's deploy hook (secret `RENDER_DEPLOY_HOOK_URL`) only after
+the `test` job is green on `main`. Set `GROQ_API_KEY` in the Render dashboard (never in the repo).
+Memory on the free tier: web process ~80 MB + MCP subprocess ~250 MB. Cold start: the free
+instance sleeps after inactivity; the first request wakes it (~30-60 s) and a background warm-up
+loads the embedding model so the first search is fast. See `deployed.md` for the URL and notes.
+
+## CI
+`.github/workflows/ci.yml` runs on every push and pull request: install, import check of every
+entry point, `python -m rag.ingest`, then `pytest` (unit tests, the app-start test with the real
+MCP subprocess, MCP tool discovery/call over stdio). The ONNX model bundle is cached between runs.
 
 ## Team
 _TBD (solo or group of up to 3)._

@@ -11,7 +11,7 @@ An agentic HR assistant for a fictional company (**"Northwind Labs"** — all da
 ## Stack (decided)
 - Python 3.11, FastAPI + simple HTML/JS chat UI (`app/static/`)
 - LLM: **Groq** free tier, any tool-calling model via env vars (`GROQ_API_KEY`, `LLM_MODEL`). Default is `openai/gpt-oss-120b`: the original `llama-3.3-70b-versatile` was found retired by Groq (404) on the first live run, 2026-11-03
-- Embeddings: local `sentence-transformers/all-MiniLM-L6-v2` (free, CPU, small)
+- Embeddings: local `all-MiniLM-L6-v2` (free, CPU, small), run via Chroma's bundled ONNX export (`rag/embeddings.py`) since 2026-11-05 — same model and scores as sentence-transformers, ~250 MB instead of ~900 MB resident, no torch; required to fit the 512 MB Render tier
 - Vector store: **Chroma** (persistent, built at deploy/startup from `corpus/`)
 - MCP: official `mcp` Python SDK (FastMCP). Server in `mcp_server/`, launched by the app as a **stdio subprocess**; agent uses the MCP client to `list_tools()` then `call_tool()`.
 - Agent: manual orchestration loop (no heavy framework) — easier to trace and justify.
@@ -53,12 +53,12 @@ README.md, design-and-evaluation.md, ai-tooling.md, deployed.md
 - [x] ≥5 tools incl. ≥1 RAG tool and ≥1 mock-data tool. Built all 8: `search_policy_documents`, `get_policy_section`, `lookup_employee_profile`, `check_pto_balance`, `lookup_benefits_status`, `check_policy_compliance`, `create_mock_hr_ticket`, `draft_hr_email` — server in `mcp_server/` (stdio, MCPServer/mcp 2.x), client in `agent/mcp_client.py`, 41 tests (unit + subprocess discovery/call) passing
 - [ ] Documented: architecture, transport (stdio) and why, tool schemas, discovery/call flow — still needed in design-and-evaluation.md
 ### Web app
-- [ ] Chat UI; `POST /chat` → answer, citations, snippets, tool trace; `GET /health` → app + MCP status
-- [ ] Grader can reproduce 2 demo tasks (UI buttons + curl examples in README)
+- [x] Chat UI; `POST /chat` → answer, citations, snippets, tool trace; `GET /health` → app + MCP status — `app/main.py` + `app/static/` (demo buttons, citations, pending-action confirm/cancel, trace panel); 9 app tests incl. real-subprocess app-start
+- [x] Grader can reproduce 2 demo tasks (UI buttons + curl examples in README) — demo buttons from `/api/demos`; curl examples in README "Web app"
 ### Deploy
-- [ ] Render free tier, shareable URL, env vars documented, cold-start behavior documented
+- [ ] Render free tier, shareable URL, env vars documented, cold-start behavior documented — `render.yaml` written (free plan, build = install + ingest, health check `/health`, autoDeployTrigger off); service not created yet
 ### CI/CD
-- [ ] GitHub Actions on push/PR: install, import/start check, tests (incl. app-start test + MCP discovery/call test); deploy only if green
+- [x] GitHub Actions on push/PR: install, import/start check, tests (incl. app-start test + MCP discovery/call test); deploy only if green — `.github/workflows/ci.yml` (deploy job on main calls the Render deploy hook after the test job); first CI run pending push
 ### Evaluation
 - [ ] 20–30 items: simple, multi-doc, tool-requiring, ambiguous, out-of-scope — with gold answers
 - [ ] Answer quality: groundedness, citation accuracy (+ partial match)
