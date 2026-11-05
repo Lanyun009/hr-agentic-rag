@@ -1,0 +1,274 @@
+{
+  "answer": "**Policy facts**  \n- PTO requests for 4 or more consecutive days must be submitted at least **14 business days** in advance — [pto-policy § 4. Requesting PTO]  \n- Employees may take PTO in increments as small as 2 hours; partial‑day requests follow the same notice rules — [pto-policy § 11.4 Intermittent or Partial-Day PTO]  \n- A negative‑balance exception is allowed only when the request exceeds the available balance, requires manager and People Operations approval, and may not exceed 5 days — [pto-policy § 11.1 Requesting a Negative-Balance Exception]  \n- Employees can carry over up to 5 days (40 hours) of unused PTO each year and balances are capped at 1.5 × annual accrual — [pto-policy § 3. Accrual Cap and Carryover]  \n- FAQ confirms that unapproved negative balances are not permitted; approved negatives are repaid via future accrual — [pto-policy § 10. Frequently Asked Questions]  \n\n**Your situation**  \nYou have 96 hours (12 days) of PTO available, which comfortably covers the 5‑day (40 hour) request. You have completed onboarding, and the 30‑business‑day notice you are providing exceeds the 14‑day minimum for a 5‑day request, so the compliance check is positive. No negative‑balance exception is needed.\n\n**Recommendation**  \nSubmit the PTO request through the HR system now, citing the dates 2026‑12‑14 to 2026‑12‑20. Your manager will review and approve it within 3 business days. If you prefer, I can draft a request email for you to send to your manager.",
+  "citations": [
+    {
+      "doc_id": "pto-policy",
+      "title": "Paid Time Off (PTO) Policy",
+      "section": "Paid Time Off (PTO) Policy > 11. Procedures > 11.1 Requesting a Negative-Balance Exception",
+      "snippet": "1. Submit the PTO request in the HR system as normal; the system will flag it as exceeding your available balance and route it to your manager as a \"negative balance exception\" rather than a standard request. 2. Your manager reviews and, if supportive, forwards it to People…",
+      "score": 0.6859,
+      "tool": "search_policy_documents",
+      "cited_in_answer": true
+    },
+    {
+      "doc_id": "pto-policy",
+      "title": "Paid Time Off (PTO) Policy",
+      "section": "Paid Time Off (PTO) Policy > 11. Procedures > 11.4 Intermittent or Partial-Day PTO",
+      "snippet": "PTO may be taken in increments as small as **2 hours** (e.g., a medical appointment) rather than only in full-day blocks. Partial-day requests follow the same notice and approval process in Section 4, scaled to the shorter notice reasonably expected for a short appointment…",
+      "score": 0.5784,
+      "tool": "search_policy_documents",
+      "cited_in_answer": true
+    },
+    {
+      "doc_id": "pto-policy",
+      "title": "Paid Time Off (PTO) Policy",
+      "section": "Paid Time Off (PTO) Policy > 10. Frequently Asked Questions",
+      "snippet": "**Q: Can I go negative on my PTO balance if I need time off before I've accrued enough?** A: Only with manager exception approval (Section 7). Unapproved negative balances are not permitted, and any approved negative balance still outstanding at separation is deducted from the…",
+      "score": 0.5255,
+      "tool": "search_policy_documents",
+      "cited_in_answer": true
+    },
+    {
+      "doc_id": "pto-policy",
+      "title": "Paid Time Off (PTO) Policy",
+      "section": "Paid Time Off (PTO) Policy > 4. Requesting PTO",
+      "snippet": "1. Submit a PTO request through the HR system at least **5 business days** in advance for requests of 3 days or fewer, and **14 business days** in advance for requests of 4 or more consecutive days. 2. Your manager reviews the request based on team coverage and approves or…",
+      "score": 0.5153,
+      "tool": "search_policy_documents",
+      "cited_in_answer": true
+    },
+    {
+      "doc_id": "pto-policy",
+      "title": "Paid Time Off (PTO) Policy",
+      "section": "Paid Time Off (PTO) Policy > 3. Accrual Cap and Carryover",
+      "snippet": "- PTO balances are capped at **1.5x the employee's annual accrual** (e.g., an employee earning 15 days/year stops accruing once their balance reaches 22.5 days / 180 hours). Once an employee hits the cap, no further PTO accrues until the balance drops below the cap. - At…",
+      "score": 0.5051,
+      "tool": "search_policy_documents",
+      "cited_in_answer": true
+    }
+  ],
+  "pending_action": null,
+  "trace": {
+    "intent": "pto_request_guidance",
+    "intent_reason": "User asks about PTO request",
+    "mode": "tools",
+    "employee_id": "EMP-1001",
+    "tool_calls": [
+      {
+        "step": 1,
+        "tool": "search_policy_documents",
+        "args": {
+          "query": "PTO request procedure and balance limits",
+          "k": 5
+        },
+        "ok": true,
+        "error": null,
+        "output_summary": "5 passage(s); top [pto-policy § Paid Time Off (PTO) Policy > 11. Procedures > 11.1 Requesting a Negative-Balance Exception] score=0.686; docs: pto-policy",
+        "duration_ms": 2840,
+        "sources": [
+          {
+            "doc_id": "pto-policy",
+            "title": "Paid Time Off (PTO) Policy",
+            "section": "Paid Time Off (PTO) Policy > 11. Procedures > 11.1 Requesting a Negative-Balance Exception",
+            "snippet": "1. Submit the PTO request in the HR system as normal; the system will flag it as exceeding your available balance and route it to your manager as a \"negative balance exception\" rather than a standard request. 2. Your manager reviews and, if supportive, forwards it to People…",
+            "score": 0.6859,
+            "tool": "search_policy_documents",
+            "cited_in_answer": true
+          },
+          {
+            "doc_id": "pto-policy",
+            "title": "Paid Time Off (PTO) Policy",
+            "section": "Paid Time Off (PTO) Policy > 11. Procedures > 11.4 Intermittent or Partial-Day PTO",
+            "snippet": "PTO may be taken in increments as small as **2 hours** (e.g., a medical appointment) rather than only in full-day blocks. Partial-day requests follow the same notice and approval process in Section 4, scaled to the shorter notice reasonably expected for a short appointment…",
+            "score": 0.5784,
+            "tool": "search_policy_documents",
+            "cited_in_answer": true
+          },
+          {
+            "doc_id": "pto-policy",
+            "title": "Paid Time Off (PTO) Policy",
+            "section": "Paid Time Off (PTO) Policy > 10. Frequently Asked Questions",
+            "snippet": "**Q: Can I go negative on my PTO balance if I need time off before I've accrued enough?** A: Only with manager exception approval (Section 7). Unapproved negative balances are not permitted, and any approved negative balance still outstanding at separation is deducted from the…",
+            "score": 0.5255,
+            "tool": "search_policy_documents",
+            "cited_in_answer": true
+          },
+          {
+            "doc_id": "pto-policy",
+            "title": "Paid Time Off (PTO) Policy",
+            "section": "Paid Time Off (PTO) Policy > 4. Requesting PTO",
+            "snippet": "1. Submit a PTO request through the HR system at least **5 business days** in advance for requests of 3 days or fewer, and **14 business days** in advance for requests of 4 or more consecutive days. 2. Your manager reviews the request based on team coverage and approves or…",
+            "score": 0.5153,
+            "tool": "search_policy_documents",
+            "cited_in_answer": true
+          },
+          {
+            "doc_id": "pto-policy",
+            "title": "Paid Time Off (PTO) Policy",
+            "section": "Paid Time Off (PTO) Policy > 3. Accrual Cap and Carryover",
+            "snippet": "- PTO balances are capped at **1.5x the employee's annual accrual** (e.g., an employee earning 15 days/year stops accruing once their balance reaches 22.5 days / 180 hours). Once an employee hits the cap, no further PTO accrues until the balance drops below the cap. - At…",
+            "score": 0.5051,
+            "tool": "search_policy_documents",
+            "cited_in_answer": true
+          }
+        ],
+        "guardrail_note": null
+      },
+      {
+        "step": 2,
+        "tool": "check_pto_balance",
+        "args": {
+          "employee_id": "EMP-1001"
+        },
+        "ok": true,
+        "error": null,
+        "output_summary": "eligible=True, tenure_tier=5+ years, accrual_rate_hours_per_pay_period=8.33, annual_accrual_hours=200, accrual_cap_hours=300, pto_balance_hours=96.0, sick_balance_hours=24.0, ytd_used_hours=88.0",
+        "duration_ms": 6,
+        "sources": [],
+        "guardrail_note": null
+      },
+      {
+        "step": 3,
+        "tool": "check_policy_compliance",
+        "args": {
+          "check_type": "pto_request",
+          "employee_id": "EMP-1001",
+          "requested_pto_days": 5,
+          "requested_start_date": "2026-12-14"
+        },
+        "ok": true,
+        "error": null,
+        "output_summary": "3/3 checks met; requested_pto_days=5.0, requested_start_date=2026-12-14, compliant=True, current_balance_hours=96.0",
+        "duration_ms": 4,
+        "sources": [],
+        "guardrail_note": null
+      }
+    ],
+    "sources": [
+      {
+        "doc_id": "pto-policy",
+        "title": "Paid Time Off (PTO) Policy",
+        "section": "Paid Time Off (PTO) Policy > 11. Procedures > 11.1 Requesting a Negative-Balance Exception",
+        "snippet": "1. Submit the PTO request in the HR system as normal; the system will flag it as exceeding your available balance and route it to your manager as a \"negative balance exception\" rather than a standard request. 2. Your manager reviews and, if supportive, forwards it to People…",
+        "score": 0.6859,
+        "tool": "search_policy_documents",
+        "cited_in_answer": true
+      },
+      {
+        "doc_id": "pto-policy",
+        "title": "Paid Time Off (PTO) Policy",
+        "section": "Paid Time Off (PTO) Policy > 11. Procedures > 11.4 Intermittent or Partial-Day PTO",
+        "snippet": "PTO may be taken in increments as small as **2 hours** (e.g., a medical appointment) rather than only in full-day blocks. Partial-day requests follow the same notice and approval process in Section 4, scaled to the shorter notice reasonably expected for a short appointment…",
+        "score": 0.5784,
+        "tool": "search_policy_documents",
+        "cited_in_answer": true
+      },
+      {
+        "doc_id": "pto-policy",
+        "title": "Paid Time Off (PTO) Policy",
+        "section": "Paid Time Off (PTO) Policy > 10. Frequently Asked Questions",
+        "snippet": "**Q: Can I go negative on my PTO balance if I need time off before I've accrued enough?** A: Only with manager exception approval (Section 7). Unapproved negative balances are not permitted, and any approved negative balance still outstanding at separation is deducted from the…",
+        "score": 0.5255,
+        "tool": "search_policy_documents",
+        "cited_in_answer": true
+      },
+      {
+        "doc_id": "pto-policy",
+        "title": "Paid Time Off (PTO) Policy",
+        "section": "Paid Time Off (PTO) Policy > 4. Requesting PTO",
+        "snippet": "1. Submit a PTO request through the HR system at least **5 business days** in advance for requests of 3 days or fewer, and **14 business days** in advance for requests of 4 or more consecutive days. 2. Your manager reviews the request based on team coverage and approves or…",
+        "score": 0.5153,
+        "tool": "search_policy_documents",
+        "cited_in_answer": true
+      },
+      {
+        "doc_id": "pto-policy",
+        "title": "Paid Time Off (PTO) Policy",
+        "section": "Paid Time Off (PTO) Policy > 3. Accrual Cap and Carryover",
+        "snippet": "- PTO balances are capped at **1.5x the employee's annual accrual** (e.g., an employee earning 15 days/year stops accruing once their balance reaches 22.5 days / 180 hours). Once an employee hits the cap, no further PTO accrues until the balance drops below the cap. - At…",
+        "score": 0.5051,
+        "tool": "search_policy_documents",
+        "cited_in_answer": true
+      }
+    ],
+    "retrieval_max_score": 0.6859,
+    "answer_basis": "policy_corpus+employee_data",
+    "guardrails_triggered": [],
+    "escalation": {
+      "decision": "none",
+      "reason": ""
+    },
+    "llm_calls": 4,
+    "llm_model": "openai/gpt-oss-120b",
+    "llm_usage": [
+      {
+        "purpose": "intent",
+        "latency_ms": 619,
+        "finish_reason": "stop",
+        "prompt_tokens": 599,
+        "completion_tokens": 96,
+        "total_tokens": 695,
+        "rate_limit": {
+          "limit_tokens": "8000",
+          "remaining_tokens": "7008",
+          "reset_tokens": "7.439s",
+          "limit_requests": "1000",
+          "remaining_requests": "999"
+        }
+      },
+      {
+        "purpose": "tools_round_1",
+        "latency_ms": 614,
+        "finish_reason": "tool_calls",
+        "prompt_tokens": 3442,
+        "completion_tokens": 43,
+        "total_tokens": 3485,
+        "rate_limit": {
+          "limit_tokens": "8000",
+          "remaining_tokens": "3913",
+          "reset_tokens": "30.652s",
+          "limit_requests": "1000",
+          "remaining_requests": "998"
+        }
+      },
+      {
+        "purpose": "tools_round_2",
+        "latency_ms": 683,
+        "finish_reason": "tool_calls",
+        "prompt_tokens": 3630,
+        "completion_tokens": 91,
+        "total_tokens": 3721,
+        "rate_limit": {
+          "limit_tokens": "8000",
+          "remaining_tokens": "314",
+          "reset_tokens": "57.644s",
+          "limit_requests": "1000",
+          "remaining_requests": "997"
+        }
+      },
+      {
+        "purpose": "tools_round_3",
+        "latency_ms": 28624,
+        "finish_reason": "stop",
+        "prompt_tokens": 3889,
+        "completion_tokens": 439,
+        "total_tokens": 4328,
+        "rate_limit": {
+          "limit_tokens": "8000",
+          "remaining_tokens": "385",
+          "reset_tokens": "57.112s",
+          "limit_requests": "1000",
+          "remaining_requests": "996"
+        }
+      }
+    ],
+    "errors": [],
+    "duration_ms": 33396
+  },
+  "state": {
+    "turn": 1,
+    "employee_id": "EMP-1001",
+    "pending_action": null,
+    "history_len": 2
+  }
+}

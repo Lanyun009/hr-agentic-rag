@@ -1,0 +1,266 @@
+{
+  "answer": "**Policy facts**  \n- The PTO policy allows a “negative‑balance exception” when an employee’s request exceeds their available PTO balance. The request must be submitted in the HR system, routed to the manager, and then forwarded to People Operations for approval. The exception cannot exceed a negative balance of 5 days (40 hours) [pto-policy § 11.1 Requesting a Negative-Balance Exception].  \n- The PTO policy includes worked examples that illustrate how requests during special periods (e.g., product‑launch blackout weeks) require VP‑level approval rather than standard manager approval [pto-policy § 9. Worked Examples].  \n\n**Your situation**  \n- Your current PTO balance is 20 hours (2.5 days). A 10‑day request would require 80 hours, which exceeds your balance.  \n- The compliance check shows the request is non‑compliant because of insufficient balance and because the required notice period (≥ 14 days for a 10‑day request) is not met.  \n\n**Recommendation**  \n- Reduce the requested time off to fit within your 20‑hour balance, or wait until you have accrued enough PTO.  \n- If you still need the full 10 days, submit a negative‑balance exception request through the HR system; your manager will need to forward it to People Operations for approval.  \n- Ensure you provide at least 14 days’ notice to satisfy the policy’s notice requirement.",
+  "citations": [
+    {
+      "doc_id": "pto-policy",
+      "title": "Paid Time Off (PTO) Policy",
+      "section": "Paid Time Off (PTO) Policy > 9. Worked Examples",
+      "snippet": "**Example C — Year-end carryover.** Mei ends the calendar year with a balance of 8 days. Under Section 3 she may carry over up to 5 days; the remaining 3 days are forfeited on December 31 unless she is based in Ontario, Canada, where statutory vacation pay cannot be forfeited…",
+      "score": 0.5295,
+      "tool": "search_policy_documents",
+      "cited_in_answer": true
+    },
+    {
+      "doc_id": "pto-policy",
+      "title": "Paid Time Off (PTO) Policy",
+      "section": "Paid Time Off (PTO) Policy > 11. Procedures > 11.1 Requesting a Negative-Balance Exception",
+      "snippet": "1. Submit the PTO request in the HR system as normal; the system will flag it as exceeding your available balance and route it to your manager as a \"negative balance exception\" rather than a standard request. 2. Your manager reviews and, if supportive, forwards it to People…",
+      "score": 0.5282,
+      "tool": "search_policy_documents",
+      "cited_in_answer": true
+    }
+  ],
+  "pending_action": null,
+  "trace": {
+    "intent": "pto_request_guidance",
+    "intent_reason": "User asks about taking specific PTO",
+    "mode": "tools",
+    "employee_id": "EMP-1017",
+    "tool_calls": [
+      {
+        "step": 1,
+        "tool": "search_policy_documents",
+        "args": {
+          "query": "paid time off request policy notice period balance and maximum consecutive days",
+          "k": 5
+        },
+        "ok": true,
+        "error": null,
+        "output_summary": "5 passage(s); top [remote-work-policy § Remote & Hybrid Work Policy > 11. Procedures > 11.1 International Remote Work Exception — Step by Step] score=0.591; docs: benefits-guide, pto-policy, remote-work-policy",
+        "duration_ms": 3010,
+        "sources": [
+          {
+            "doc_id": "remote-work-policy",
+            "title": "Remote & Hybrid Work Policy",
+            "section": "Remote & Hybrid Work Policy > 11. Procedures > 11.1 International Remote Work Exception — Step by Step",
+            "snippet": "the HR system tracks cumulative days used across all exceptions in the calendar year and blocks a new request that would exceed the cap. 6. A request submitted with less than 45 days' notice may still be reviewed at People Operations' discretion but is not guaranteed a decision…",
+            "score": 0.5911,
+            "tool": "search_policy_documents",
+            "cited_in_answer": false
+          },
+          {
+            "doc_id": "pto-policy",
+            "title": "Paid Time Off (PTO) Policy",
+            "section": "Paid Time Off (PTO) Policy > 9. Worked Examples",
+            "snippet": "**Example C — Year-end carryover.** Mei ends the calendar year with a balance of 8 days. Under Section 3 she may carry over up to 5 days; the remaining 3 days are forfeited on December 31 unless she is based in Ontario, Canada, where statutory vacation pay cannot be forfeited…",
+            "score": 0.5295,
+            "tool": "search_policy_documents",
+            "cited_in_answer": true
+          },
+          {
+            "doc_id": "pto-policy",
+            "title": "Paid Time Off (PTO) Policy",
+            "section": "Paid Time Off (PTO) Policy > 11. Procedures > 11.1 Requesting a Negative-Balance Exception",
+            "snippet": "1. Submit the PTO request in the HR system as normal; the system will flag it as exceeding your available balance and route it to your manager as a \"negative balance exception\" rather than a standard request. 2. Your manager reviews and, if supportive, forwards it to People…",
+            "score": 0.5282,
+            "tool": "search_policy_documents",
+            "cited_in_answer": true
+          },
+          {
+            "doc_id": "pto-policy",
+            "title": "Paid Time Off (PTO) Policy",
+            "section": "Paid Time Off (PTO) Policy > 9. Worked Examples",
+            "snippet": "**Example B — Hitting the accrual cap.** Devon has 3 years of tenure (6.67 hours/pay period, 20 days/year accrual) and a current balance of 21.5 days. Because the cap for his tier is 1.5 x 20 = 30 days, he is still well under the cap and continues accruing normally. If his…",
+            "score": 0.5138,
+            "tool": "search_policy_documents",
+            "cited_in_answer": false
+          },
+          {
+            "doc_id": "benefits-guide",
+            "title": "Benefits Guide",
+            "section": "Benefits Guide > 12. Procedures > 12.3 Continuing Coverage Beyond 12 Weeks of Unpaid Leave",
+            "snippet": "1. People Operations notifies the employee in writing at **week 10** of unpaid leave that employer-subsidized coverage will end at week 12 and that continued coverage requires paying the full premium going forward (see Leave of Absence Policy, Section 4). 2. The employee…",
+            "score": 0.4853,
+            "tool": "search_policy_documents",
+            "cited_in_answer": false
+          }
+        ],
+        "guardrail_note": null
+      },
+      {
+        "step": 2,
+        "tool": "lookup_employee_profile",
+        "args": {
+          "employee_id": "EMP-1017"
+        },
+        "ok": true,
+        "error": null,
+        "output_summary": "EMP-1017 Natalie Pearson, VP of People Operations (People Operations), hired 2019-02-04, office_based, US, rating Exceeds Expectations, pip none",
+        "duration_ms": 8,
+        "sources": [],
+        "guardrail_note": null
+      },
+      {
+        "step": 3,
+        "tool": "check_pto_balance",
+        "args": {
+          "employee_id": "EMP-1017"
+        },
+        "ok": true,
+        "error": null,
+        "output_summary": "eligible=True, tenure_tier=5+ years, accrual_rate_hours_per_pay_period=8.33, annual_accrual_hours=200, accrual_cap_hours=300, pto_balance_hours=20.0, sick_balance_hours=8.0, ytd_used_hours=184.0",
+        "duration_ms": 6,
+        "sources": [],
+        "guardrail_note": null
+      },
+      {
+        "step": 4,
+        "tool": "check_policy_compliance",
+        "args": {
+          "check_type": "pto_request",
+          "employee_id": "EMP-1017",
+          "requested_pto_days": 10,
+          "requested_start_date": "2026-11-16"
+        },
+        "ok": true,
+        "error": null,
+        "output_summary": "1/3 checks met; not met: sufficient_balance, notice_window; requested_pto_days=10.0, requested_start_date=2026-11-16, compliant=False, current_balance_hours=20.0",
+        "duration_ms": 5,
+        "sources": [],
+        "guardrail_note": null
+      }
+    ],
+    "sources": [
+      {
+        "doc_id": "remote-work-policy",
+        "title": "Remote & Hybrid Work Policy",
+        "section": "Remote & Hybrid Work Policy > 11. Procedures > 11.1 International Remote Work Exception — Step by Step",
+        "snippet": "the HR system tracks cumulative days used across all exceptions in the calendar year and blocks a new request that would exceed the cap. 6. A request submitted with less than 45 days' notice may still be reviewed at People Operations' discretion but is not guaranteed a decision…",
+        "score": 0.5911,
+        "tool": "search_policy_documents",
+        "cited_in_answer": false
+      },
+      {
+        "doc_id": "pto-policy",
+        "title": "Paid Time Off (PTO) Policy",
+        "section": "Paid Time Off (PTO) Policy > 9. Worked Examples",
+        "snippet": "**Example C — Year-end carryover.** Mei ends the calendar year with a balance of 8 days. Under Section 3 she may carry over up to 5 days; the remaining 3 days are forfeited on December 31 unless she is based in Ontario, Canada, where statutory vacation pay cannot be forfeited…",
+        "score": 0.5295,
+        "tool": "search_policy_documents",
+        "cited_in_answer": true
+      },
+      {
+        "doc_id": "pto-policy",
+        "title": "Paid Time Off (PTO) Policy",
+        "section": "Paid Time Off (PTO) Policy > 11. Procedures > 11.1 Requesting a Negative-Balance Exception",
+        "snippet": "1. Submit the PTO request in the HR system as normal; the system will flag it as exceeding your available balance and route it to your manager as a \"negative balance exception\" rather than a standard request. 2. Your manager reviews and, if supportive, forwards it to People…",
+        "score": 0.5282,
+        "tool": "search_policy_documents",
+        "cited_in_answer": true
+      },
+      {
+        "doc_id": "benefits-guide",
+        "title": "Benefits Guide",
+        "section": "Benefits Guide > 12. Procedures > 12.3 Continuing Coverage Beyond 12 Weeks of Unpaid Leave",
+        "snippet": "1. People Operations notifies the employee in writing at **week 10** of unpaid leave that employer-subsidized coverage will end at week 12 and that continued coverage requires paying the full premium going forward (see Leave of Absence Policy, Section 4). 2. The employee…",
+        "score": 0.4853,
+        "tool": "search_policy_documents",
+        "cited_in_answer": false
+      }
+    ],
+    "retrieval_max_score": 0.5911,
+    "answer_basis": "policy_corpus+employee_data",
+    "guardrails_triggered": [],
+    "escalation": {
+      "decision": "human_review_recommended",
+      "reason": "model flagged: people_ops - negative‑balance PTO exception needed"
+    },
+    "llm_calls": 5,
+    "llm_model": "openai/gpt-oss-120b",
+    "llm_usage": [
+      {
+        "purpose": "intent",
+        "latency_ms": 1802,
+        "finish_reason": "stop",
+        "prompt_tokens": 589,
+        "completion_tokens": 134,
+        "total_tokens": 723,
+        "rate_limit": {
+          "limit_tokens": "8000",
+          "remaining_tokens": "90",
+          "reset_tokens": "59.325s",
+          "limit_requests": "1000",
+          "remaining_requests": "995"
+        }
+      },
+      {
+        "purpose": "tools_round_1",
+        "latency_ms": 24011,
+        "finish_reason": "tool_calls",
+        "prompt_tokens": 3393,
+        "completion_tokens": 44,
+        "total_tokens": 3437,
+        "rate_limit": {
+          "limit_tokens": "8000",
+          "remaining_tokens": "181",
+          "reset_tokens": "58.642s",
+          "limit_requests": "1000",
+          "remaining_requests": "994"
+        }
+      },
+      {
+        "purpose": "tools_round_2",
+        "latency_ms": 26629,
+        "finish_reason": "tool_calls",
+        "prompt_tokens": 3589,
+        "completion_tokens": 44,
+        "total_tokens": 3633,
+        "rate_limit": {
+          "limit_tokens": "8000",
+          "remaining_tokens": "208",
+          "reset_tokens": "58.44s",
+          "limit_requests": "1000",
+          "remaining_requests": "993"
+        }
+      },
+      {
+        "purpose": "tools_round_3",
+        "latency_ms": 28291,
+        "finish_reason": "tool_calls",
+        "prompt_tokens": 3778,
+        "completion_tokens": 64,
+        "total_tokens": 3842,
+        "rate_limit": {
+          "limit_tokens": "8000",
+          "remaining_tokens": "321",
+          "reset_tokens": "57.592s",
+          "limit_requests": "1000",
+          "remaining_requests": "992"
+        }
+      },
+      {
+        "purpose": "tools_round_4",
+        "latency_ms": 5881,
+        "finish_reason": "stop",
+        "prompt_tokens": 4037,
+        "completion_tokens": 646,
+        "total_tokens": 4683,
+        "rate_limit": {
+          "limit_tokens": "8000",
+          "remaining_tokens": "28",
+          "reset_tokens": "59.79s",
+          "limit_requests": "1000",
+          "remaining_requests": "991"
+        }
+      }
+    ],
+    "errors": [],
+    "duration_ms": 89650
+  },
+  "state": {
+    "turn": 1,
+    "employee_id": "EMP-1017",
+    "pending_action": null,
+    "history_len": 2
+  }
+}
