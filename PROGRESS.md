@@ -154,8 +154,8 @@ Everything on the checklist is done except the public URL, the demo video, and t
 All commands below run from the repo root on the Mac with `.venv` active and the Groq key in `.env`.
 
 1. **Finish the gpt-oss-120b evaluation** (the deployed model). A run was started 11-5 ~06:10 UTC
-   into `evaluation/results/2026-11-05_gpt-oss-120b/`; it stops on Groq's 200k tokens/day limit
-   and continues with:
+   into `evaluation/results/2026-11-05_gpt-oss-120b/`; it stopped on Groq's 200k tokens/day limit
+   after 4 items (all four fully correct, incl. the two the 20b misrouted) and continues with:
    ```bash
    python -m evaluation.run_eval --model openai/gpt-oss-120b --out evaluation/results/2026-11-05_gpt-oss-120b --resume
    ```

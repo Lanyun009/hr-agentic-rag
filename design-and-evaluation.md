@@ -326,8 +326,13 @@ model and hit Groq's **200,000 tokens-per-day** limit at item 11 after a day of 
 11–30 scored the agent's graceful-failure path (a structured "model unavailable" answer with
 `human_review_recommended`), not the agent. Of the 10 items that ran, 8 scored fully on
 key points and grounding; the two misses were the employee-ID routing flaw that the run itself
-exposed and that was fixed before the gpt-oss-20b run. A complete 120b run is scheduled for the
-next session, once the daily window has cleared; the runner now stops on that limit and resumes.
+exposed and that was fixed before the gpt-oss-20b run. A second 120b run
+(`evaluation/results/2026-11-05_gpt-oss-120b/`, started after the fixes) completed 4 items before
+the same limit stopped it cleanly; all four scored fully, including the two first-person general
+questions (simple-03, simple-04) that gpt-oss-20b had labelled employee-specific, which is the
+expected difference between the two models' intent classification. It is resumed with
+`python -m evaluation.run_eval --model openai/gpt-oss-120b --out evaluation/results/2026-11-05_gpt-oss-120b --resume`
+once the daily window has cleared (see PROGRESS.md, Handoff).
 
 
 ## 9. Known limitations and future work
