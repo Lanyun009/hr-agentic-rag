@@ -141,8 +141,11 @@ for it unless `LLM_REASONING_EFFORT` says otherwise, caps model-requested tool r
 `LLM_MAX_TOKENS`. Citations the model writes in any of the spellings seen live
 (`[pto-policy § 4. Requesting PTO]`, `(PTO Policy § 4)`, `(PTO Policy > 4. Requesting PTO)`, full-width
 brackets, typographic hyphens) are resolved against the sections actually retrieved and rewritten
-to the canonical `[doc_id § Section]`; a reference to a section that was not retrieved is left as
-written and flagged `citation_not_in_retrieved_sources`. If a compliance check comes back
+to the canonical `[doc_id § Section]`. After every tool round the model is handed a one-line
+list of the exact citation keys it may use. A reference to a section that was not retrieved is
+verified with an exact section lookup through the MCP section tool: if the section exists it
+becomes a verified citation with its snippet (`citation_verified_by_lookup`); if it does not,
+it is left as written and flagged `citation_not_in_retrieved_sources`. If a compliance check comes back
 non-compliant and the model still writes `ESCALATION: none`, the orchestrator overrides it
 (`escalation_backstop_applied`). Each trace lists every LLM call with tokens, latency and the
 provider's remaining-tokens header, so a slow turn can be attributed to the model or to

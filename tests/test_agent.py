@@ -223,9 +223,11 @@ async def test_rag_only_answer_is_cited_and_only_policy_tools_are_offered():
     offered = llm.offered_tool_names(1)
     assert "search_policy_documents" in offered and "get_policy_section" in offered
     assert not offered & {"lookup_employee_profile", "check_pto_balance", "create_mock_hr_ticket"}
-    # The pre-retrieval result was shown to the model as the tool call it was.
+    # The pre-retrieval result was shown to the model as the tool call it was, followed by the
+    # list of citable sections.
     roles = [m["role"] for m in llm.calls[1]["messages"]]
-    assert roles[-2:] == ["assistant", "tool"]
+    assert roles[-3:] == ["assistant", "tool", "user"]
+    assert llm.calls[1]["messages"][-1]["content"].startswith("Citable sections")
 
 
 @pytest.mark.asyncio
@@ -426,9 +428,9 @@ async def test_workflow2_missing_dates_reports_balance_and_asks_instead_of_guess
     # No compliance check was run with invented dates, and the answer ends by asking for them.
     assert mcp.calls_to("check_policy_compliance") == []
     assert question in result.answer
-    # The model was told which detail to ask for.
+    # The model was told which detail to ask for (in the user turn, before the citable list).
     user_msgs = [m for m in llm.calls[1]["messages"] if m["role"] == "user"]
-    assert question in user_msgs[-1]["content"]
+    assert any(question in m["content"] for m in user_msgs)
 
 
 # --- robustness to live-model quirks (seen with gpt-oss-120b on Groq) --------------------------
@@ -522,18 +524,24 @@ async def test_parenthesized_title_citations_are_resolved_and_rewritten():
 
 @pytest.mark.asyncio
 async def test_citation_to_a_section_that_was_not_retrieved_stays_flagged():
-    """Live run: the model cited [pto-policy § 1 (eligibility/onboarding)], lifted from a tool's
-    policy_reference field; no section 1 was retrieved. It must stay flagged, not be 'resolved'."""
+    """A citation to a section that exists nowhere in the corpus must stay flagged, not be
+    'resolved' — even after the orchestrator tries an exact section lookup."""
     mcp = _pto_mcp()
     answer = (
-        "**Policy facts**\n- One PTO day is 8 hours [pto-policy § 1 (eligibility/onboarding)].\n"
+        "**Policy facts**\n- Jury duty is paid [pto-policy § 14. Jury Duty].\n"
         "- Notice is 14 business days [pto-policy § 4. Requesting PTO].\n\nESCALATION: none"
     )
     llm = ScriptedLLM([intent_json("policy_question", search_query="PTO"), text_response(answer)])
-    result = await Orchestrator(mcp, llm).run_turn("How long is a PTO day?")
+    result = await Orchestrator(mcp, llm).run_turn("Is jury duty paid?")
     assert "citation_not_in_retrieved_sources" in result.trace.guardrails_triggered
-    assert "[pto-policy § 1 (eligibility/onboarding)]" in result.answer  # left as written, not rewritten
+    assert "citation_verified_by_lookup" not in result.trace.guardrails_triggered
+    assert "[pto-policy § 14. Jury Duty]" in result.answer  # left as written, not rewritten
     assert {c["section"] for c in result.citations} == {"Paid Time Off (PTO) Policy > 4. Requesting PTO"}
+    lookups = [t for t in result.trace.tool_calls if t.tool == "get_policy_section"]
+    assert len(lookups) == 1 and lookups[0].error == "section_not_found"
+    assert lookups[0].args == {"doc_id": "pto-policy", "section": "Jury Duty"}
+    # A failed verification lookup is not a tool failure for escalation purposes.
+    assert result.trace.escalation == "none"
 
 
 def test_policy_reference_field_is_not_shown_to_the_model():
@@ -616,6 +624,70 @@ async def test_trace_records_one_usage_entry_per_llm_call():
     assert all("latency_ms" in u and "finish_reason" in u for u in usage)
     assert "llm_usage" in result.to_dict()["trace"]
     assert "llm calls:" in result.trace.to_text()
+
+
+@pytest.mark.asyncio
+async def test_citation_to_an_existing_but_unretrieved_section_is_verified_by_lookup():
+    """Live run: the compliant PTO case cited a real section that was not among this turn's
+    search results. The orchestrator fetches it via the MCP section tool and the citation
+    becomes a verified one with its snippet, instead of a flag."""
+    mcp = _pto_mcp()
+    answer = (
+        "**Policy facts**\n- Employees with 5+ years accrue 8.33 hours per pay period [pto-policy § 2. Accrual Rates].\n"
+        "- Requests of 4+ days need 14 business days' notice (PTO Policy § 4).\n\nESCALATION: none"
+    )
+    llm = ScriptedLLM([intent_json("policy_question", search_query="PTO accrual and notice"), text_response(answer)])
+    result = await Orchestrator(mcp, llm).run_turn("How fast do I accrue PTO and how much notice do I need?")
+    trace = result.trace
+    assert [t.tool for t in trace.tool_calls] == ["search_policy_documents", "get_policy_section"]
+    lookup = trace.tool_calls[1]
+    assert lookup.ok and lookup.args == {"doc_id": "pto-policy", "section": "Accrual Rates"}
+    assert lookup.guardrail_note and lookup.guardrail_note.startswith("citation verification")
+    assert "citation_verified_by_lookup" in trace.guardrails_triggered
+    assert "citation_not_in_retrieved_sources" not in trace.guardrails_triggered
+    assert "[pto-policy § 2. Accrual Rates]" in result.answer and "[pto-policy § 4. Requesting PTO]" in result.answer
+    sections = {c["section"] for c in result.citations}
+    assert sections == {"Paid Time Off (PTO) Policy > 2. Accrual Rates", "Paid Time Off (PTO) Policy > 4. Requesting PTO"}
+    accrual = next(c for c in result.citations if c["section"].endswith("2. Accrual Rates"))
+    assert accrual["snippet"].startswith("PTO accrues per pay period") and accrual["tool"] == "get_policy_section"
+
+
+@pytest.mark.asyncio
+async def test_number_only_citation_is_verified_by_lookup():
+    mcp = _pto_mcp()
+    answer = "**Policy facts**\n- Contractors do not accrue PTO (PTO Policy § 1).\n\nESCALATION: none"
+    llm = ScriptedLLM([intent_json("policy_question", search_query="PTO eligibility"), text_response(answer)])
+    result = await Orchestrator(mcp, llm).run_turn("Do contractors get PTO?")
+    lookup = next(t for t in result.trace.tool_calls if t.tool == "get_policy_section")
+    assert lookup.args["section"] == "1."
+    assert "[pto-policy § 1. Who Is Eligible]" in result.answer
+    assert "citation_verified_by_lookup" in result.trace.guardrails_triggered
+
+
+@pytest.mark.asyncio
+async def test_model_gets_a_citable_sections_list_that_is_refreshed_after_each_tool_round():
+    mcp = _pto_mcp()
+    llm = ScriptedLLM(
+        [
+            intent_json("policy_question", search_query="PTO accrual"),
+            tool_calls_response(("get_policy_section", {"doc_id": "pto-policy", "section": "Accrual Rates"})),
+            text_response("**Policy facts**\n- 8.33 hours per pay period [pto-policy § 2. Accrual Rates].\n\nESCALATION: none"),
+        ]
+    )
+    result = await Orchestrator(mcp, llm).run_turn("How fast do I accrue PTO?")
+    from agent.orchestrator import _REMINDER_PREFIX
+
+    def reminders(call_index: int) -> list[str]:
+        return [m["content"] for m in llm.calls[call_index]["messages"] if m["role"] == "user" and m["content"].startswith(_REMINDER_PREFIX)]
+
+    first = reminders(1)   # first tool-loop call: after the pre-search only
+    assert len(first) == 1
+    assert "[pto-policy § 4. Requesting PTO]" in first[0] and "Accrual Rates" not in first[0]
+    assert first[0] == llm.calls[1]["messages"][-1]["content"]  # it is the last message before the model answers
+    second = reminders(2)  # after the model fetched a section: exactly one reminder, now including it
+    assert len(second) == 1
+    assert "[pto-policy § 2. Accrual Rates]" in second[0] and "[pto-policy § 4. Requesting PTO]" in second[0]
+    assert "citation_not_in_retrieved_sources" not in result.trace.guardrails_triggered
 
 
 # --- confirmation gating: the model can never confirm on its own -----------------------------

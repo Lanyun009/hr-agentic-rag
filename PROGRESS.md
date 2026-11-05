@@ -87,6 +87,15 @@ Status key: ⬜ not started · 🟡 in progress · ✅ done · 🔴 behind
   the trace to diagnose the latency (suspected free-tier TPM throttling + SDK retries).
   Suite: 118/118. Live re-run pending.
 
+- **11-5:** Third live re-run (local): escalation backstop confirmed in both directions, but the
+  compliant PTO case cited a real section that wasn't in that turn's search results. Fixed in
+  code with tests: (1) after every tool round the model receives a one-line allowlist of the
+  exact citation keys it may use (refreshed as sections are fetched); (2) an unresolved citation
+  is verified via the MCP section tool — a real section becomes a verified citation with its
+  snippet (`citation_verified_by_lookup`), a nonexistent one stays flagged; verification lookups
+  are excluded from tool-failure escalation; a bare section number can no longer text-match
+  inside another number ("1" vs "11.1"). Suite: 121/121. Live re-run pending.
+
 ## Pace check
 Behind by more than half a day? Cut scope in this order: stretch workflows → ablation breadth → UI polish. Never cut: 2 workflows, 5+ MCP tools, deploy, CI, eval metrics, docs, demo.
 

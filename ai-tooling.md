@@ -120,6 +120,18 @@ declines to. The local session's codepoint-level diagnosis (U+2011) and its "the
 from `policy_reference`" observation both became tests. Per-call token/latency/rate-limit
 telemetry was added to the trace so the 57-110 s turns can be attributed before optimizing.
 
+**2026-11-05, pass 8 — Citations the model "knows" but didn't retrieve (Claude Code, cloud + local).**
+With escalation now decided from data, the last live failure was a citation to a real policy
+section that simply hadn't been retrieved that turn. The local session proposed a harder prompt
+rule; the cloud session argued that this is the same loop as before and did two code-side
+things instead: give the model a copyable allowlist of citable keys after every tool round (a
+model copies far more reliably than it obeys a prohibition), and verify any leftover citation
+by fetching that exact section through the MCP section tool, so a legitimate citation gains a
+snippet and only a nonexistent section stays flagged. While adding tests, a resolver bug
+surfaced on its own: a bare "§ 1" text-matched inside "11.1" — caught by a scripted test before
+any live run. Test doubles were extended with a hermetic `get_policy_section` so the agent
+suite stays index-free.
+
 ## What worked well
 - Letting Claude Code actually run the RAG pipeline (dry-run chunk counts, then a full embed
   + Chroma build, then live retrieval queries) caught two real bugs before they shipped:
@@ -176,6 +188,10 @@ telemetry was added to the trace so the 57-110 s turns can be attributed before 
 - Deciding that formatting and escalation are the *orchestrator's* job, with the prompt as a
   nudge rather than a guarantee, ended a two-round loop of prompt edits that each fixed one
   model habit and surfaced another.
+
+- Treating "the model cited something real that wasn't retrieved" as a verification problem
+  (look it up) rather than a discipline problem (forbid it) turned a recurring failure into a
+  feature the grader can see: the citation list now carries the snippet of the verified section.
 
 ## What didn't
 - The first corpus draft was noticeably short (~7.5k words, ~15-24 "pages" depending on

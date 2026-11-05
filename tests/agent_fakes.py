@@ -190,6 +190,43 @@ PTO_PASSAGES: list[dict[str, Any]] = [
 ]
 
 
+EXTRA_SECTIONS: list[dict[str, Any]] = [
+    {
+        "doc_id": "pto-policy",
+        "title": "Paid Time Off (PTO) Policy",
+        "section": "Paid Time Off (PTO) Policy > 2. Accrual Rates",
+        "text": (
+            "PTO accrues per pay period (semi-monthly, 24 pay periods/year). Employees with less than "
+            "2 years of tenure accrue 5 hours per pay period (15 days/year); 2-5 years accrue 6.67 hours "
+            "(20 days/year); 5+ years accrue 8.33 hours (25 days/year)."
+        ),
+        "source_path": "pto-policy.md",
+        "format": "markdown",
+        "chunk_index": 3,
+    },
+    {
+        "doc_id": "pto-policy",
+        "title": "Paid Time Off (PTO) Policy",
+        "section": "Paid Time Off (PTO) Policy > 1. Who Is Eligible",
+        "text": "All regular full-time and part-time employees accrue PTO from their first day. Contractors do not accrue PTO.",
+        "source_path": "pto-policy.md",
+        "format": "markdown",
+        "chunk_index": 1,
+    },
+]
+
+
+def canned_policy_section(doc_id: str, section: str | None) -> dict[str, Any]:
+    """Hermetic stand-in for the real get_policy_section tool (no Chroma index needed)."""
+    pool = REMOTE_WORK_PASSAGES + PTO_PASSAGES + EXTRA_SECTIONS
+    chunks = [dict(p, snippet=p["text"][:200]) for p in pool if p["doc_id"] == doc_id]
+    if section and section.strip():
+        chunks = [c for c in chunks if section.lower() in c["section"].lower()]
+    if not chunks:
+        return {"error": "section_not_found", "hint": f"No chunks found for doc_id={doc_id!r} with section containing {section!r}."}
+    return {"doc_id": doc_id, "section_filter": section, "count": len(chunks), "chunks": chunks}
+
+
 def canned_search_results(top_score: float, passages: list[dict[str, Any]] | None = None) -> list[dict[str, Any]]:
     out = []
     for i, p in enumerate(passages or REMOTE_WORK_PASSAGES):
@@ -233,6 +270,8 @@ class InProcessMCP:
         if name == "search_policy_documents":
             results = canned_search_results(self.search_score, self.search_passages)[: int(args.get("k", 5))]
             return {"query": args.get("query"), "k": args.get("k", 5), "doc_id_filter": None, "count": len(results), "results": results}
+        if name == "get_policy_section":
+            return canned_policy_section(str(args.get("doc_id", "")), args.get("section"))
         fn = getattr(real_tools, name, None)
         if fn is None:
             return {"error": "mcp_call_failed", "hint": f"Unknown tool {name!r}"}

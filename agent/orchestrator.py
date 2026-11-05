@@ -89,6 +89,7 @@ class Orchestrator:
         self._employee_tools: set[str] = set()
         self._policy_tools: set[str] = set()
         self._search_tool: str | None = None
+        self._section_tool: str | None = None  # policy tool taking doc_id + section (exact lookup)
 
     # ------------------------------------------------------------------ tool discovery ---
     async def discover_tools(self) -> list[dict[str, Any]] | dict[str, Any]:
@@ -111,6 +112,8 @@ class Orchestrator:
                 self._policy_tools.add(t["name"])
                 if "query" in props and (self._search_tool is None or t["name"] == _PREFERRED_SEARCH_TOOL):
                     self._search_tool = t["name"]
+                if "doc_id" in props and "section" in props and self._section_tool is None:
+                    self._section_tool = t["name"]
         return result
 
     @property
@@ -206,7 +209,7 @@ class Orchestrator:
         offered = self._groq_tools if trace.mode == "tools" else [
             t for t in self._groq_tools if t["function"]["name"] in self._policy_tools
         ]
-        messages = self._build_messages(user_message, state, search_query, retrieval, intent)
+        messages = self._build_messages(user_message, state, search_query, retrieval, intent, trace)
         answer_text, llm_error = await self._tool_loop(messages, offered, trace, state)
         if llm_error:
             trace.errors.append(llm_error)
@@ -216,7 +219,7 @@ class Orchestrator:
 
         # 6. Post-process: escalation line, citation check, answer basis, escalation decision.
         answer, model_escalation = _split_escalation(_normalize_brackets(answer_text))
-        answer, cited = _resolve_citations(answer, trace)
+        answer, cited = await self._resolve_and_verify_citations(answer, trace)
         trace.answer_basis = self._answer_basis(trace)
         self._decide_escalation(trace, state, band, model_escalation)
         return self._finish(answer, state, trace, citations=cited)
@@ -281,6 +284,7 @@ class Orchestrator:
         search_query: str,
         retrieval: dict[str, Any] | None,
         intent: dict[str, Any],
+        trace: Trace,
     ) -> list[dict[str, Any]]:
         messages: list[dict[str, Any]] = [{"role": "system", "content": prompts.SYSTEM_PROMPT}]
         messages.extend(self._history_messages(state, max_messages=config.HISTORY_MAX_TURNS * 2))
@@ -315,6 +319,7 @@ class Orchestrator:
                     "content": _compact_for_model(self._search_tool, retrieval),
                 }
             )
+            _refresh_citable_reminder(messages, trace)
         return messages
 
     async def _tool_loop(
@@ -358,6 +363,7 @@ class Orchestrator:
                         "content": _compact_for_model(call.name, result),
                     }
                 )
+            _refresh_citable_reminder(messages, trace)
         else:
             trace.guardrail("max_tool_rounds_reached")
 
@@ -438,6 +444,36 @@ class Orchestrator:
         return self._finish(answer, state, trace)
 
     # ------------------------------------------------------------------ helpers ---------
+    async def _resolve_and_verify_citations(self, answer: str, trace: Trace) -> tuple[str, list[dict[str, Any]]]:
+        """Resolve citations against this turn's sources; for a citation to a section that was
+        not retrieved, fetch that section through the MCP section tool and resolve again. A
+        section that exists becomes a verified citation (with its snippet in the citations
+        list); one that doesn't stays in the text and is flagged."""
+        original = answer
+        answer, cited, unresolved, seen_any = _resolve_citations(original, trace)
+        if unresolved and self._section_tool:
+            looked_up: set[tuple[str, str]] = set()
+            for doc_id, sec_part in unresolved:
+                if not doc_id or len(looked_up) >= _MAX_CITATION_LOOKUPS:
+                    continue
+                query = _section_lookup_query(sec_part)
+                if not query or (doc_id, query) in looked_up:
+                    continue
+                looked_up.add((doc_id, query))
+                await self._call_mcp(
+                    self._section_tool, {"doc_id": doc_id, "section": query}, trace, note=_VERIFICATION_NOTE
+                )
+            if looked_up:
+                before = len(unresolved)
+                answer, cited, unresolved, seen_any = _resolve_citations(original, trace)
+                if len(unresolved) < before:
+                    trace.guardrail("citation_verified_by_lookup")
+        if unresolved:
+            trace.guardrail("citation_not_in_retrieved_sources")
+        elif not seen_any and trace.sources:
+            trace.guardrail("answer_without_inline_citations")
+        return answer, cited
+
     @staticmethod
     def _record_llm(trace: Trace, purpose: str, resp: LLMResponse) -> None:
         trace.llm_calls += 1
@@ -476,7 +512,10 @@ class Orchestrator:
         named > a failed compliance check (deterministic backstop) > weak evidence > none. The
         backstop exists because the live model repeatedly wrote "none" for a request its own
         compliance check had marked non-compliant; the data decides, the model may only add."""
-        failed_tools = [t for t in trace.tool_calls if not t.ok and t.error != "confirmation_required"]
+        failed_tools = [
+            t for t in trace.tool_calls
+            if not t.ok and t.error != "confirmation_required" and not _is_verification_call(t)
+        ]
         failed_checks = _failed_compliance_checks(trace)
         if state.pending_action is not None:
             trace.escalation = "confirmation_required"
@@ -641,7 +680,7 @@ _ANY_CITE_RE = re.compile(
 # title like "Paid Time Off (PTO) Policy" still matches.
 
 
-def _resolve_citations(answer: str, trace: Trace) -> tuple[str, list[dict[str, Any]]]:
+def _resolve_citations(answer: str, trace: Trace) -> tuple[str, list[dict[str, Any]], list[tuple[str | None, str]], bool]:
     """Find every citation-shaped reference in the answer, resolve it against the sources this
     turn retrieved, rewrite the ones that resolve into the canonical [doc_id § Section] form,
     and flag the ones that don't.
@@ -650,14 +689,17 @@ def _resolve_citations(answer: str, trace: Trace) -> tuple[str, list[dict[str, A
     (PTO Policy § 4), (PTO Policy > 4. Requesting PTO), [Paid Time Off Policy > 11.1 ...].
     A reference whose document part names no retrieved document is treated as prose when it
     uses ">" (e.g. "(more > 3 days)") and as a bad citation when it uses "§". A reference that
-    names a document but a section that was not retrieved stays in the text and triggers the
-    citation_not_in_retrieved_sources guardrail, so the evaluation can count it.
+    names a document but a section that was not retrieved is returned as unresolved
+    (doc_id or None, section text) so the orchestrator can verify it with an exact section
+    lookup; whatever stays unresolved after that is flagged citation_not_in_retrieved_sources.
+
+    Returns (rewritten answer, cited sources, unresolved refs, saw_any_citation).
     """
     answer = _normalize_brackets(answer or "")
     index = [_SourceKey(src) for src in trace.sources]
     replacements: list[tuple[int, int, str]] = []
     seen_any = False
-    unresolved = 0
+    unresolved: list[tuple[str | None, str]] = []
     for m in _ANY_CITE_RE.finditer(answer):
         if m.group("strict"):
             doc_part, sep, sec_part = m.group("sd"), "§", m.group("ss")
@@ -667,25 +709,71 @@ def _resolve_citations(answer: str, trace: Trace) -> tuple[str, list[dict[str, A
         if not doc_matches:
             if sep == "§":
                 seen_any = True
-                unresolved += 1
+                # A doc_id-shaped document part can still be looked up even if nothing from
+                # that document was retrieved this turn.
+                looks_like_doc_id = bool(re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)+", doc_part.strip().lower()))
+                unresolved.append((doc_part.strip().lower() if looks_like_doc_id else None, sec_part))
             continue
         seen_any = True
         hit = _match_section(sec_part, doc_matches)
         if hit is None:
-            unresolved += 1
+            unresolved.append((doc_matches[0].source.doc_id, sec_part))
             continue
         hit.source.cited_in_answer = True
         replacements.append((m.start(), m.end(), f"[{hit.source.doc_id} § {_last_segment(hit.source.section)}]"))
     for start, end, text in reversed(replacements):
         answer = answer[:start] + text + answer[end:]
-    if unresolved:
-        trace.guardrail("citation_not_in_retrieved_sources")
     cited = [s for s in trace.sources if s.cited_in_answer]
     if not cited:
-        if not seen_any and trace.sources:
-            trace.guardrail("answer_without_inline_citations")
         cited = sorted(trace.sources, key=lambda s: -(s.score or 0))[:3]
-    return answer, [s.to_dict() for s in cited]
+    return answer, [s.to_dict() for s in cited], unresolved, seen_any
+
+
+_REMINDER_PREFIX = "Citable sections for this answer"
+_MAX_CITATION_LOOKUPS = 3
+_VERIFICATION_NOTE = "citation verification: section cited but not retrieved this turn"
+
+
+def _citable_reminder(trace: Trace) -> str:
+    """One compact line listing the exact citation keys the model may use right now. Refreshed
+    after every tool round so newly fetched sections become citable. Live runs showed the
+    model inventing section references it 'knew' from the corpus; a copyable allowlist is far
+    more effective than a rule telling it not to."""
+    keys: list[str] = []
+    for src in trace.sources:
+        key = f"[{src.doc_id} § {_last_segment(src.section)}]"
+        if key not in keys:
+            keys.append(key)
+    listing = "; ".join(keys[:14]) if keys else "(none retrieved yet — search before citing)"
+    return (
+        f"{_REMINDER_PREFIX} (copy one exactly after each policy fact; cite nothing else; "
+        f"employee-record and compliance-check facts are not cited): {listing}"
+    )
+
+
+def _refresh_citable_reminder(messages: list[dict[str, Any]], trace: Trace) -> None:
+    messages[:] = [
+        m for m in messages
+        if not (m.get("role") == "user" and str(m.get("content") or "").startswith(_REMINDER_PREFIX))
+    ]
+    messages.append({"role": "user", "content": _citable_reminder(trace)})
+
+
+def _is_verification_call(record: ToolCallRecord) -> bool:
+    return bool(record.guardrail_note and record.guardrail_note.startswith("citation verification"))
+
+
+def _section_lookup_query(sec_part: str) -> str:
+    """Turn a cited section string into the substring the section tool matches on: typographic
+    dashes/quotes normalized; a bare number ('4', 'Section 11.1') becomes '4.' / '11.1 ' so it
+    matches the numbered heading; otherwise the heading text without its number."""
+    s = unicodedata.normalize("NFKC", sec_part or "").translate(_DASHES).translate(_QUOTES).strip()
+    s = re.sub(r"^(?:section|sec\.?)\s*", "", s, flags=re.IGNORECASE)
+    number = _section_number(s)
+    rest = re.sub(r"^\s*[\d.]+\s*", "", _last_segment(s)).strip()
+    if number and not rest:
+        return f"{number}." if "." not in number else f"{number} "
+    return rest or s
 
 
 class _SourceKey:
@@ -717,11 +805,13 @@ def _match_section(sec_part: str, candidates: list[_SourceKey]) -> _SourceKey | 
     s = _normalize_for_match(sec_part)
     s = re.sub(r"^(?:section|sec\.?)\s*", "", s)
     core = _heading_core(s)
-    for k in candidates:  # exact-ish text first
-        if s and (s in k.section_norm or k.section_norm in s):
-            return k
-        if core and core in k.section_norm:
-            return k
+    number_only = bool(re.fullmatch(r"\d+(?:\.\d+)*\.?", s))
+    if not number_only:  # text match first; a bare "1" must not match inside "11.1"
+        for k in candidates:
+            if len(s) >= 3 and (s in k.section_norm or k.section_norm in s):
+                return k
+            if len(core) >= 3 and core in k.section_norm:
+                return k
     number = _section_number(s)
     if number:
         for k in candidates:
