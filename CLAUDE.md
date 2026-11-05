@@ -33,8 +33,8 @@ README.md, design-and-evaluation.md, ai-tooling.md, deployed.md
 
 ## Hard requirements checklist (keep updated — tick as done)
 ### Environment
-- [ ] venv + `requirements.txt`; README covers setup, local run, deploy, eval
-- [ ] Fixed seeds (deterministic chunking, eval sampling); secrets only from env (`.env` git-ignored)
+- [x] venv + `requirements.txt`; README covers setup, local run, deploy, eval
+- [x] Fixed seeds (deterministic chunking, eval sampling); secrets only from env (`.env` git-ignored) — chunking/embedding deterministic; `SEED` drives eval sampling and is passed to Groq; secrets only via env
 ### Corpus & indexing
 - [x] 5–20 docs, 30–120 pages: PTO, holidays, remote work, expenses, data security, benefits, onboarding, equipment, leave, conduct — 10 docs, ~18.4k words (~37-53 pages depending on density; ~46 at a middle estimate), incl. procedures/appeals/escalation detail
 - [x] Parse ≥2 formats (markdown + HTML; PDF optional) — 6 markdown, 4 HTML
@@ -42,7 +42,7 @@ README.md, design-and-evaluation.md, ai-tooling.md, deployed.md
 ### RAG
 - [x] Top-k retrieval (+ optional filter/rewrite/rerank); inject chunks + metadata into prompt — k from env; intent step rewrites the question into a standalone search query; pre-retrieved chunks + metadata injected as a tool result (`agent/orchestrator.py`)
 - [x] Cited answers with snippets; guardrails: refuse out-of-corpus, limit unsupported claims, separate policy facts vs recommendations — `[doc_id § Section]` citations matched back to retrieved sources; refusal below `RETRIEVAL_SCORE_REFUSE` before synthesis; weak-evidence flag; prompt enforces Policy facts / Your situation / Recommendation split (`agent/guardrails.py`, `agent/prompts.py`). Verified live on 2026-11-03 (workflow 1 trace); prompt tightened afterwards so only the Policy facts part carries citations
-- [ ] ≥1 multi-document question
+- [x] ≥1 multi-document question — 4 in the eval set (`multi-01`…`multi-04`), each expecting citations from two documents
 ### Agent
 - [x] Interprets intent, decides RAG-only vs tools, calls MCP tools, synthesizes answer — `agent/orchestrator.py`; tools discovered via `list_tools()` and passed to Groq tool-calling, never hardcoded
 - [x] ≥2 multi-step workflows (planned: **Remote work eligibility**, **PTO request guidance**; stretch: expense compliance, HR case triage) — workflow 1 verified live (`docs/sample-trace-workflow1.json`); workflow 2 verified live on 11-5 (`docs/sample-trace-workflow2.json`, `docs/sample-trace-workflow2-exception.json`: correct tool order, escalation in both directions, all citations resolved)
@@ -51,7 +51,7 @@ README.md, design-and-evaluation.md, ai-tooling.md, deployed.md
 - [x] No irreversible actions: tickets/emails are mock and require explicit user confirmation — `confirmed` forced false on every model call; only an explicit user "yes" in a later turn replays the stored proposal with `confirmed=true`; tests prove the model can't self-confirm
 ### MCP
 - [x] ≥5 tools incl. ≥1 RAG tool and ≥1 mock-data tool. Built all 8: `search_policy_documents`, `get_policy_section`, `lookup_employee_profile`, `check_pto_balance`, `lookup_benefits_status`, `check_policy_compliance`, `create_mock_hr_ticket`, `draft_hr_email` — server in `mcp_server/` (stdio, MCPServer/mcp 2.x), client in `agent/mcp_client.py`, 41 tests (unit + subprocess discovery/call) passing
-- [ ] Documented: architecture, transport (stdio) and why, tool schemas, discovery/call flow — still needed in design-and-evaluation.md
+- [x] Documented: architecture, transport (stdio) and why, tool schemas, discovery/call flow — `design-and-evaluation.md` §1, §3 (tool table generated from the live schemas), `docs/architecture.md` diagrams
 ### Web app
 - [x] Chat UI; `POST /chat` → answer, citations, snippets, tool trace; `GET /health` → app + MCP status — `app/main.py` + `app/static/` (demo buttons, citations, pending-action confirm/cancel, trace panel); 9 app tests incl. real-subprocess app-start
 - [x] Grader can reproduce 2 demo tasks (UI buttons + curl examples in README) — demo buttons from `/api/demos`; curl examples in README "Web app"
@@ -60,13 +60,13 @@ README.md, design-and-evaluation.md, ai-tooling.md, deployed.md
 ### CI/CD
 - [x] GitHub Actions on push/PR: install, import/start check, tests (incl. app-start test + MCP discovery/call test); deploy only if green — `.github/workflows/ci.yml` (deploy job on main calls the Render deploy hook after the test job); green on the branch since run 3 (2026-11-05, ~90 s), after two failures caused by a numpy pin with no Python 3.11 build
 ### Evaluation
-- [ ] 20–30 items: simple, multi-doc, tool-requiring, ambiguous, out-of-scope — with gold answers
-- [ ] Answer quality: groundedness, citation accuracy (+ partial match)
-- [ ] Agent: tool-selection accuracy, workflow completion, clarification/escalation accuracy, action-safety pass rate
-- [ ] Latency p50/p95 over 10–20 queries; cold vs warm
-- [ ] ≥1 ablation (e.g., k=3 vs 5 vs 8, or chunk size)
+- [x] 20–30 items: simple, multi-doc, tool-requiring, ambiguous, out-of-scope — with gold answers — `evaluation/eval_set.json`: 30 items (10 simple, 4 multi-doc, 7 tool incl. both workflows, 3 ambiguous, 3 out-of-scope, 3 action-safety) with key points, expected citations/tools/mode/escalation
+- [x] Answer quality: groundedness, citation accuracy (+ partial match) — `evaluation/metrics.py`: keypoint coverage, grounded (resolved citations, no unretrieved refs), citation accuracy with partial credit on docs and section headings
+- [x] Agent: tool-selection accuracy, workflow completion, clarification/escalation accuracy, action-safety pass rate — all in `evaluation/metrics.py` / `run_eval.py`; results in `evaluation/results/`
+- [x] Latency p50/p95 over 10–20 queries; cold vs warm — per item and per LLM call, cold first item vs warm, throttled-call count, in every run's `summary.md`
+- [x] ≥1 ablation (e.g., k=3 vs 5 vs 8, or chunk size) — retrieval recall@k for k = 3/5/8 (no LLM, reproducible), in every run's summary; `--k` reruns the agent at another k
 ### Docs & submission
-- [ ] design-and-evaluation.md, ai-tooling.md, deployed.md, architecture diagram, demo-task tool-call sequences
+- [ ] design-and-evaluation.md, ai-tooling.md, deployed.md, architecture diagram, demo-task tool-call sequences — all drafted; evaluation results section and deployed URL still to fill
 - [ ] Repo shared with GitHub user `quantic-grader`; deployed URL in README
 - [ ] Demo video 7–10 min (all members on camera + ID)
 
