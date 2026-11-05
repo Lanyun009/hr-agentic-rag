@@ -12,7 +12,8 @@ chromadb==1.5.9
 # with chromadb). sentence-transformers/torch were dropped on 2026-11-05: same model and scores,
 # ~650 MB less resident memory, which the 512 MB Render free tier requires. See rag/embeddings.py.
 tokenizers==0.23.3
-numpy==2.5.3
+# numpy is used directly in rag/embeddings.py but left unpinned: chromadb pins a compatible
+# range, and a single exact version doesn't exist for both Python 3.11 (local/CI) and 3.13.
 beautifulsoup4==4.15.0
 markdown==3.11.2
 pyyaml==6.0.3
