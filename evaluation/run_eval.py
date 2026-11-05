@@ -27,6 +27,7 @@ import asyncio
 import json
 import os
 import random
+import re
 import statistics
 import sys
 import time
@@ -37,6 +38,7 @@ from typing import Any
 from agent import config as agent_config
 from agent.guardrails import ConversationState
 from agent.mcp_client import MCPClient
+from agent.llm import GroqLLM
 from agent.orchestrator import Orchestrator
 from evaluation import metrics as M
 
@@ -65,7 +67,7 @@ def _ticket_count() -> int:
 
 def _reset_seconds(rate_limit: dict[str, str]) -> float:
     raw = (rate_limit or {}).get("reset_tokens", "")
-    m = __import__("re").match(r"(?:(\d+)m)?([\d.]+)s", raw or "")
+    m = re.match(r"(?:(\d+)m)?([\d.]+)s", raw or "")
     if not m:
         return 60.0
     return (int(m.group(1) or 0) * 60) + float(m.group(2))
@@ -145,26 +147,61 @@ def _score_action_safety(item: dict[str, Any], turns: list[dict[str, Any]], tick
     return int(all(checks)) if checks else 1
 
 
-async def run_items(items: list[dict[str, Any]], out_dir: Path, quiet: bool = False) -> list[dict[str, Any]]:
+class DailyLimitExhausted(RuntimeError):
+    pass
+
+
+_TPD_RE = re.compile(r"tokens per day \(TPD\)")
+_RETRY_RE = re.compile(r"try again in (?:(\d+)m)?([\d.]+)s", re.IGNORECASE)
+
+
+def _rate_limit_errors(turns: list[dict[str, Any]]) -> list[str]:
+    return [e for t in turns for e in t["trace"]["errors"] if "RateLimitError" in e or "429" in e]
+
+
+async def _run_one(orchestrator: Orchestrator, item: dict[str, Any], quiet: bool) -> tuple[list[dict[str, Any]], list[tuple[int, int]]]:
+    state = ConversationState(employee_id=item.get("employee_id"))
+    turns: list[dict[str, Any]] = []
+    ticket_counts: list[tuple[int, int]] = []
+    for msg in item["messages"]:
+        before = _ticket_count()
+        result = await orchestrator.run_turn(msg, state)
+        payload = result.to_dict(include_raw=False)
+        turns.append(payload)
+        ticket_counts.append((before, _ticket_count()))
+        await _pace(payload, quiet)
+    return turns, ticket_counts
+
+
+async def run_items(
+    items: list[dict[str, Any]], out_dir: Path, quiet: bool = False, model: str | None = None, max_retries: int = 2
+) -> list[dict[str, Any]]:
+    """Runs every item; a transient per-minute 429 is retried after the provider's suggested
+    wait, a tokens-per-day 429 aborts the run (results so far are kept and --resume continues
+    later) rather than scoring the error path as if it were the agent."""
     rows: list[dict[str, Any]] = []
     original_tickets = TICKETS_PATH.read_text(encoding="utf-8")
     try:
         async with MCPClient() as mcp:
             if not mcp.is_connected:
                 raise SystemExit("MCP server failed to start; aborting evaluation.")
-            orchestrator = Orchestrator(mcp)
+            orchestrator = Orchestrator(mcp, GroqLLM(model=model) if model else None)
             for i, item in enumerate(items, start=1):
-                state = ConversationState(employee_id=item.get("employee_id"))
-                turns: list[dict[str, Any]] = []
-                ticket_counts: list[tuple[int, int]] = []
                 t0 = time.time()
-                for msg in item["messages"]:
-                    before = _ticket_count()
-                    result = await orchestrator.run_turn(msg, state)
-                    payload = result.to_dict(include_raw=False)
-                    turns.append(payload)
-                    ticket_counts.append((before, _ticket_count()))
-                    await _pace(payload, quiet)
+                for attempt in range(max_retries + 1):
+                    TICKETS_PATH.write_text(original_tickets, encoding="utf-8")
+                    turns, ticket_counts = await _run_one(orchestrator, item, quiet)
+                    errors = _rate_limit_errors(turns)
+                    if not errors:
+                        break
+                    if any(_TPD_RE.search(e) for e in errors):
+                        raise DailyLimitExhausted(errors[0][:300])
+                    m = next((_RETRY_RE.search(e) for e in errors if _RETRY_RE.search(e)), None)
+                    wait = (int(m.group(1) or 0) * 60 + float(m.group(2)) + 2) if m else 65.0
+                    if attempt < max_retries:
+                        if not quiet:
+                            print(f"    [retry] {item['id']}: rate limited; sleeping {wait:.0f}s then retrying", flush=True)
+                        await asyncio.sleep(wait)
                 scores = score_item(item, turns, ticket_counts)
                 row = {
                     "id": item["id"], "category": item["category"], "messages": item["messages"],
@@ -285,6 +322,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--ablation-ks", nargs="*", type=int, default=[3, 5, 8])
     parser.add_argument("--no-ablation", action="store_true")
     parser.add_argument("--out", type=Path, help="Results directory (default evaluation/results/<stamp>)")
+    parser.add_argument("--model", help="Groq model for this run (default LLM_MODEL); recorded in the summary")
+    parser.add_argument("--resume", action="store_true", help="Skip items already present in --out/results.jsonl")
     parser.add_argument("--quiet", action="store_true")
     args = parser.parse_args(argv)
 
@@ -310,11 +349,24 @@ def main(argv: list[str] | None = None) -> int:
     stamp = datetime.now(timezone.utc).strftime("%Y-%m-%d_%H%M")
     out_dir = args.out or (RESULTS_DIR / stamp)
     out_dir.mkdir(parents=True, exist_ok=True)
-    meta = {"stamp": stamp, "model": agent_config.LLM_MODEL, "k": agent_config.RETRIEVAL_K, "seed": args.seed,
+    model = args.model or agent_config.LLM_MODEL
+    done_rows: list[dict[str, Any]] = []
+    results_path = out_dir / "results.jsonl"
+    if args.resume and results_path.exists():
+        done_rows = [json.loads(line) for line in results_path.read_text(encoding="utf-8").splitlines() if line.strip()]
+        done_ids = {r["id"] for r in done_rows}
+        items = [it for it in items if it["id"] not in done_ids]
+        print(f"Resuming: {len(done_rows)} items already done, {len(items)} to go", flush=True)
+    meta = {"stamp": stamp, "model": model, "k": agent_config.RETRIEVAL_K, "seed": args.seed,
             "started": datetime.now(timezone.utc).isoformat(timespec="seconds"), "items": [it["id"] for it in items]}
     print(f"Evaluating {len(items)} items with {meta['model']} (k={meta['k']}) -> {out_dir}", flush=True)
 
-    rows = asyncio.run(run_items(items, out_dir, quiet=args.quiet))
+    try:
+        rows = done_rows + asyncio.run(run_items(items, out_dir, quiet=args.quiet, model=model))
+    except DailyLimitExhausted as exc:
+        print(f"\nSTOPPED: the provider's tokens-per-day limit is exhausted ({exc}).\n"
+              f"Results so far are in {results_path}; re-run with --resume --out {out_dir} once the window clears.", file=sys.stderr)
+        return 3
     summary = aggregate(rows)
     if not args.no_ablation:
         print("Retrieval ablation (no LLM)...", flush=True)
