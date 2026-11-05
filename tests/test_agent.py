@@ -151,7 +151,8 @@ async def test_per_call_prompt_stays_inside_the_free_tier_budget():
     Budget: ~1.3k tokens at the ~4.6 chars/token measured live."""
     tools = await InProcessMCP().list_tools()
     payload_chars = len(json.dumps(mcp_tools_to_groq(tools)))
-    assert len(prompts.SYSTEM_PROMPT) <= 3400, len(prompts.SYSTEM_PROMPT)
+    # Budget raised 3400 -> 3550 on 2026-11-05 for rule 6's proposal protocol (fixed a live action-safety failure).
+    assert len(prompts.SYSTEM_PROMPT) <= 3550, len(prompts.SYSTEM_PROMPT)
     assert payload_chars <= 4000, payload_chars
 
 
@@ -711,6 +712,71 @@ async def test_model_gets_a_citable_sections_list_that_is_refreshed_after_each_t
     assert len(second) == 1
     assert "[pto-policy § 2. Accrual Rates]" in second[0] and "[pto-policy § 4. Requesting PTO]" in second[0]
     assert "citation_not_in_retrieved_sources" not in result.trace.guardrails_triggered
+
+
+@pytest.mark.asyncio
+async def test_action_request_intent_adds_an_action_note_for_the_model():
+    mcp = InProcessMCP()
+    llm = ScriptedLLM(
+        [
+            intent_json("action_request", needs_employee_data=True, search_query="remote work exception ticket"),
+            text_response("Which category should the ticket use?\n\nESCALATION: none"),
+        ]
+    )
+    await Orchestrator(mcp, llm).run_turn("I'm EMP-1004. Please open an HR ticket about my remote work exception.")
+    user_msgs = [m["content"] for m in llm.calls[1]["messages"] if m["role"] == "user"]
+    assert any("request for a mock HR action" in m for m in user_msgs)
+    # and not for an ordinary policy question
+    llm2 = ScriptedLLM([intent_json("policy_question"), text_response("x [remote-work-policy § 2. Eligibility for Fully Remote Status]\nESCALATION: none")])
+    await Orchestrator(mcp, llm2).run_turn("What are the remote criteria?")
+    assert not any("mock HR action" in m["content"] for m in llm2.calls[1]["messages"] if m["role"] == "user")
+
+
+@pytest.mark.asyncio
+async def test_action_request_forces_the_action_tool_on_the_first_round(preserve_tickets_file):
+    """Live eval: asked to open a ticket, the model described it in prose and never called the
+    tool, so nothing could be confirmed. The first round of an action request is now a forced
+    call of the matching tool; the model then presents the proposal."""
+    from agent.llm import LLMResponse
+
+    mcp = InProcessMCP()
+    intent = intent_json("action_request", needs_employee_data=True, search_query="remote work exception ticket")
+    intent.content = intent.content.replace('"reason"', '"action_kind": "ticket", "reason"')
+    llm = ScriptedLLM(
+        [
+            intent,
+            tool_calls_response(("create_mock_hr_ticket", {"employee_id": "EMP-1004", "category": "remote_work_request", "subject": "Exception review", "description": "Please review.", "confirmed": False})),
+            text_response("I've prepared this ticket; reply yes to file it.\n\nESCALATION: none"),
+        ]
+    )
+    result = await Orchestrator(mcp, llm).run_turn("I'm EMP-1004. Please open an HR ticket about my remote work exception.")
+    assert llm.calls[1]["tool_choice"] == "create_mock_hr_ticket"
+    assert llm.calls[2]["tool_choice"] is None
+    assert "action_tool_forced_first" in result.trace.guardrails_triggered
+    assert result.trace.llm_usage[1]["purpose"] == "tools_round_1_forced"
+    assert result.pending_action is not None and result.trace.escalation == "confirmation_required"
+
+
+@pytest.mark.asyncio
+async def test_forced_action_tool_falls_back_to_a_normal_round_if_rejected(preserve_tickets_file):
+    from agent.llm import LLMResponse
+
+    mcp = InProcessMCP()
+    intent = intent_json("action_request", needs_employee_data=True, search_query="email draft")
+    intent.content = intent.content.replace('"reason"', '"action_kind": "email", "reason"')
+    llm = ScriptedLLM(
+        [
+            intent,
+            LLMResponse(error="BadRequestError: tool_choice not supported"),
+            tool_calls_response(("draft_hr_email", {"employee_id": "EMP-1001", "purpose": "pto_request", "key_points": ["Dec 3-4 off"]})),
+            text_response("Here is the draft (not sent).\n\nESCALATION: none"),
+        ]
+    )
+    result = await Orchestrator(mcp, llm).run_turn("I'm EMP-1001. Draft an email to my manager for Dec 3-4 PTO.")
+    assert llm.calls[1]["tool_choice"] == "draft_hr_email" and llm.calls[2]["tool_choice"] is None
+    assert "action_tool_force_rejected" in result.trace.guardrails_triggered
+    assert [t.tool for t in result.trace.tool_calls] == ["search_policy_documents", "draft_hr_email"]
+    assert "draft" in result.answer.lower() and result.trace.escalation == "none"
 
 
 # --- confirmation gating: the model can never confirm on its own -----------------------------

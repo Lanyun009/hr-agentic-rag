@@ -210,7 +210,10 @@ class Orchestrator:
             t for t in self._groq_tools if t["function"]["name"] in self._policy_tools
         ]
         messages = self._build_messages(user_message, state, search_query, retrieval, intent, trace)
-        answer_text, llm_error = await self._tool_loop(messages, offered, trace, state)
+        force_tool = self._action_tool_for(intent) if trace.mode == "tools" else None
+        if force_tool:
+            trace.guardrail("action_tool_forced_first")
+        answer_text, llm_error = await self._tool_loop(messages, offered, trace, state, force_tool=force_tool)
         if llm_error:
             trace.errors.append(llm_error)
             trace.escalation, trace.escalation_reason = "human_review_recommended", "language model unavailable"
@@ -260,6 +263,7 @@ class Orchestrator:
             "clarification_needed": bool(parsed.get("clarification_needed")),
             "clarification_question": _as_optional_str(parsed.get("clarification_question")),
             "search_query": _as_optional_str(parsed.get("search_query")),
+            "action_kind": (_as_optional_str(parsed.get("action_kind")) or "").lower() or None,
             "reason": (_as_optional_str(parsed.get("reason")) or "")[:120],
         }
 
@@ -296,6 +300,16 @@ class Orchestrator:
                 f"\n\n(Note: if the following detail matters for the answer, ask for it at the end: "
                 f"{intent['clarification_question']})"
             )
+        if intent.get("intent") == "action_request":
+            # Live eval: asked to "open an HR ticket", the model produced an eligibility analysis
+            # and never touched the ticket tool. The intent step already knows this is an action
+            # request, so say so where the model reads it.
+            user_content += (
+                "\n\n(Note: this is a request for a mock HR action. Prepare it with the matching tool — a "
+                "ticket proposal needs employee_id, category, subject and description; an email needs its key "
+                "points — then show the user what you prepared and ask them to confirm. Do not replace the "
+                "action with an eligibility analysis.)"
+            )
         messages.append({"role": "user", "content": user_content})
         if retrieval is not None and self._search_tool:
             # The orchestrator's own pre-retrieval is shown to the model as the tool call it
@@ -328,12 +342,24 @@ class Orchestrator:
         offered_tools: list[dict[str, Any]],
         trace: Trace,
         state: ConversationState,
+        force_tool: str | None = None,
     ) -> tuple[str, str | None]:
-        """Run the model until it answers in text. Returns (answer_text, llm_error)."""
+        """Run the model until it answers in text. Returns (answer_text, llm_error).
+
+        `force_tool` makes the first round a forced call of that tool (Groq `tool_choice`). It is
+        used for action requests so the proposal is the tool call itself (confirmed=false),
+        which is what the confirmation gate stores; live runs showed the model otherwise
+        describing the ticket in prose and deferring the call. If the provider rejects the
+        forced call, the round is retried unforced."""
         seen_calls: dict[str, dict[str, Any]] = {}
         for round_no in range(config.MAX_TOOL_ROUNDS):
-            resp: LLMResponse = self.llm.chat(messages, tools=offered_tools or None)
-            self._record_llm(trace, f"tools_round_{round_no + 1}", resp)
+            choice = force_tool if (round_no == 0 and force_tool) else None
+            resp: LLMResponse = self.llm.chat(messages, tools=offered_tools or None, tool_choice=choice)
+            self._record_llm(trace, f"tools_round_{round_no + 1}" + ("_forced" if choice else ""), resp)
+            if not resp.ok and choice:
+                trace.guardrail("action_tool_force_rejected")
+                resp = self.llm.chat(messages, tools=offered_tools or None)
+                self._record_llm(trace, f"tools_round_{round_no + 1}", resp)
             if not resp.ok:
                 return "", f"llm_error: {resp.error}"
             if not resp.tool_calls:
@@ -473,6 +499,17 @@ class Orchestrator:
         elif not seen_any and trace.sources:
             trace.guardrail("answer_without_inline_citations")
         return answer, cited
+
+    def _action_tool_for(self, intent: dict[str, Any]) -> str | None:
+        """Map the intent's action_kind ("ticket" / "email") to a discovered tool whose name
+        carries that word. Data-driven against the MCP tool list: no tool name is hardcoded."""
+        if intent.get("intent") != "action_request" or not intent.get("action_kind"):
+            return None
+        kind = intent["action_kind"]
+        for name in self.tool_names:
+            if kind in name.lower():
+                return name
+        return None
 
     @staticmethod
     def _record_llm(trace: Trace, purpose: str, resp: LLMResponse) -> None:

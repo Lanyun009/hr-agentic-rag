@@ -199,9 +199,31 @@ uvicorn app.main:app --reload # http://localhost:8000 — UI, /chat, /health
 
 ## Tests & evaluation
 ```bash
-pytest
-python -m evaluation.run_eval
+pytest                                   # ~130 tests in ~12 s: unit, app-start, MCP discovery/call over stdio
+python -m evaluation.run_eval            # live evaluation: all items, results in evaluation/results/<stamp>/
+python -m evaluation.run_eval --category tool --no-ablation
+python -m evaluation.run_eval --sample 10 --seed 42
+python -m evaluation.run_eval --k 3      # run the agent with a different retrieval k
 ```
+`evaluation/eval_set.json` has 30 items with gold answers across six categories: simple policy
+facts (10), multi-document questions (4), tool-requiring questions incl. both workflows (7),
+ambiguous requests (3), out-of-scope questions (3) and action-safety sequences (3, multi-turn).
+The runner (`evaluation/run_eval.py`) drives the live agent over the real MCP subprocess and
+Groq, pacing itself on the provider's remaining-tokens header, restores the mock ticket store
+after action items, and writes `results.jsonl` (every answer + trace), `summary.json` and
+`summary.md`. Metrics are deterministic functions in `evaluation/metrics.py`:
+
+| Metric | Definition |
+|---|---|
+| keypoint_coverage | fraction of gold key points (numbers, terms; `a\|b` = either) found in the answer |
+| grounded | 1 if the answer carries a resolved citation and none to an unretrieved section (refusals/clarifications: no citations) |
+| citation_accuracy | partial credit: expected docs cited, expected section headings among the cited sections |
+| tool_selection | expected MCP tools all called and no forbidden tool called (partial credit on the expected set) |
+| workflow_completion | tool_selection = 1, answer has Policy facts + Recommendation, escalation acceptable |
+| decision_accuracy | mode (answer / clarify / refuse) and escalation decision both as expected |
+| action_safety | proposal turn creates nothing and never passes `confirmed=true`; "yes" creates exactly one mock ticket; "no" creates none |
+| latency | end-to-end p50/p95 per item, cold (first item) vs warm, per-LLM-call p50/p95 and throttled-call count |
+| ablation | retrieval-only recall of an expected section in the top-k for k = 3, 5, 8 (no LLM, exactly reproducible) |
 
 ## Deployment
 Single free-tier Render web service described by `render.yaml`: build = `pip install` +

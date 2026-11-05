@@ -80,8 +80,9 @@ class ScriptedLLM:
         messages: list[dict[str, Any]],
         tools: list[dict[str, Any]] | None = None,
         json_mode: bool = False,
+        tool_choice: str | None = None,
     ) -> LLMResponse:
-        self.calls.append({"messages": list(messages), "tools": tools, "json_mode": json_mode})
+        self.calls.append({"messages": list(messages), "tools": tools, "json_mode": json_mode, "tool_choice": tool_choice})
         if not self.responses:
             return LLMResponse(error="scripted_llm_exhausted: the test did not script this LLM call")
         return self.responses.pop(0)

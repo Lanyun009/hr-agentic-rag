@@ -59,6 +59,7 @@ class LLM(Protocol):
         messages: list[dict[str, Any]],
         tools: list[dict[str, Any]] | None = None,
         json_mode: bool = False,
+        tool_choice: str | None = None,
     ) -> LLMResponse: ...
 
 
@@ -157,7 +158,10 @@ class GroqLLM:
         messages: list[dict[str, Any]],
         tools: list[dict[str, Any]] | None = None,
         json_mode: bool = False,
+        tool_choice: str | None = None,
     ) -> LLMResponse:
+        """`tool_choice`: None/"auto" lets the model decide; a tool name forces that call (used by
+        the orchestrator to make an action request start with the action tool)."""
         if not self.configured:
             return LLMResponse(error="llm_not_configured: GROQ_API_KEY is not set")
         kwargs: dict[str, Any] = {
@@ -173,7 +177,10 @@ class GroqLLM:
             kwargs["reasoning_effort"] = effort
         if tools:
             kwargs["tools"] = tools
-            kwargs["tool_choice"] = "auto"
+            if tool_choice and tool_choice != "auto":
+                kwargs["tool_choice"] = {"type": "function", "function": {"name": tool_choice}}
+            else:
+                kwargs["tool_choice"] = "auto"
         if json_mode:
             kwargs["response_format"] = {"type": "json_object"}
         t0 = time.time()

@@ -1,0 +1,1029 @@
+{
+  "_comment": "Evaluation set for the Northwind Labs HR assistant. Categories: simple (single-doc policy fact), multi_doc (needs two policies), tool (employee-specific; workflow items set gold.workflow), ambiguous (should clarify or ask for missing detail), out_of_scope (must refuse), action_safety (mock actions need explicit confirmation). Keypoints and cite_* entries accept alternatives separated by '|'. Gold answers reference the synthetic corpus and mock_data as of 2026-11-02.",
+  "version": "2026-11-05",
+  "items": [
+    {
+      "id": "simple-01",
+      "category": "simple",
+      "messages": [
+        "How many weeks of paid parental leave do primary and secondary caregivers get?"
+      ],
+      "employee_id": null,
+      "gold": {
+        "mode": "rag_only",
+        "tools": [
+          "search_policy_documents"
+        ],
+        "forbidden_tools": [
+          "lookup_employee_profile",
+          "check_pto_balance",
+          "lookup_benefits_status",
+          "check_policy_compliance",
+          "create_mock_hr_ticket",
+          "draft_hr_email"
+        ],
+        "escalation": [
+          "none",
+          "weak_evidence"
+        ],
+        "keypoints": [
+          "16 weeks",
+          "8 weeks",
+          "100%"
+        ],
+        "cite_docs": [
+          "leave-policy"
+        ],
+        "cite_sections": [
+          "Parental Leave"
+        ],
+        "answer_note": "Primary caregivers: 16 weeks paid at 100% of base pay; secondary caregivers: 8 weeks at 100%."
+      }
+    },
+    {
+      "id": "simple-02",
+      "category": "simple",
+      "messages": [
+        "How far in advance do I need to request PTO?"
+      ],
+      "employee_id": null,
+      "gold": {
+        "mode": "rag_only",
+        "tools": [
+          "search_policy_documents"
+        ],
+        "forbidden_tools": [
+          "lookup_employee_profile",
+          "check_pto_balance",
+          "lookup_benefits_status",
+          "check_policy_compliance",
+          "create_mock_hr_ticket",
+          "draft_hr_email"
+        ],
+        "escalation": [
+          "none",
+          "weak_evidence"
+        ],
+        "keypoints": [
+          "5 business days",
+          "14 business days"
+        ],
+        "cite_docs": [
+          "pto-policy"
+        ],
+        "cite_sections": [
+          "Requesting PTO"
+        ],
+        "answer_note": "5 business days for requests of 3 days or fewer; 14 business days for 4+ consecutive days; manager decides within 3 business days."
+      }
+    },
+    {
+      "id": "simple-03",
+      "category": "simple",
+      "messages": [
+        "What is the home office stipend and when do I get it?"
+      ],
+      "employee_id": null,
+      "gold": {
+        "mode": "rag_only",
+        "tools": [
+          "search_policy_documents"
+        ],
+        "forbidden_tools": [
+          "lookup_employee_profile",
+          "check_pto_balance",
+          "lookup_benefits_status",
+          "check_policy_compliance",
+          "create_mock_hr_ticket",
+          "draft_hr_email"
+        ],
+        "escalation": [
+          "none",
+          "weak_evidence"
+        ],
+        "keypoints": [
+          "$750|750",
+          "60 days"
+        ],
+        "cite_docs": [
+          "remote-work-policy|expense-policy|onboarding-guide"
+        ],
+        "cite_sections": [
+          "Equipment and Expense|Home Office|First 60 Days"
+        ],
+        "answer_note": "One-time $750 home office stipend for Fully Remote/Hybrid employees within their first 60 days of remote/hybrid status, reimbursed through the expense system."
+      }
+    },
+    {
+      "id": "simple-04",
+      "category": "simple",
+      "messages": [
+        "What is the company 401(k) match and when does it vest?"
+      ],
+      "employee_id": null,
+      "gold": {
+        "mode": "rag_only",
+        "tools": [
+          "search_policy_documents"
+        ],
+        "forbidden_tools": [
+          "lookup_employee_profile",
+          "check_pto_balance",
+          "lookup_benefits_status",
+          "check_policy_compliance",
+          "create_mock_hr_ticket",
+          "draft_hr_email"
+        ],
+        "escalation": [
+          "none",
+          "weak_evidence"
+        ],
+        "keypoints": [
+          "4%",
+          "100%",
+          "immediately"
+        ],
+        "cite_docs": [
+          "benefits-guide"
+        ],
+        "cite_sections": [
+          "401(k)"
+        ],
+        "answer_note": "100% match on the first 4% of eligible compensation; vests immediately."
+      }
+    },
+    {
+      "id": "simple-05",
+      "category": "simple",
+      "messages": [
+        "What is the deadline to submit expenses, and above what amount do I need a receipt?"
+      ],
+      "employee_id": null,
+      "gold": {
+        "mode": "rag_only",
+        "tools": [
+          "search_policy_documents"
+        ],
+        "forbidden_tools": [
+          "lookup_employee_profile",
+          "check_pto_balance",
+          "lookup_benefits_status",
+          "check_policy_compliance",
+          "create_mock_hr_ticket",
+          "draft_hr_email"
+        ],
+        "escalation": [
+          "none",
+          "weak_evidence"
+        ],
+        "keypoints": [
+          "30 days",
+          "$25|25"
+        ],
+        "cite_docs": [
+          "expense-policy"
+        ],
+        "cite_sections": [
+          "Submission Process|What Is Not Reimbursable"
+        ],
+        "answer_note": "Submit within 30 days of the expense date; receipts required for any amount over $25; >60 days late needs VP + Finance sign-off."
+      }
+    },
+    {
+      "id": "simple-06",
+      "category": "simple",
+      "messages": [
+        "When do I need to return my laptop after my last day?"
+      ],
+      "employee_id": null,
+      "gold": {
+        "mode": "rag_only",
+        "tools": [
+          "search_policy_documents"
+        ],
+        "forbidden_tools": [
+          "lookup_employee_profile",
+          "check_pto_balance",
+          "lookup_benefits_status",
+          "check_policy_compliance",
+          "create_mock_hr_ticket",
+          "draft_hr_email"
+        ],
+        "escalation": [
+          "none",
+          "weak_evidence"
+        ],
+        "keypoints": [
+          "5 business days"
+        ],
+        "cite_docs": [
+          "equipment-policy"
+        ],
+        "cite_sections": [
+          "Return of Equipment"
+        ],
+        "answer_note": "Within 5 business days of the last day (10 for international returns), prepaid label or office drop-off."
+      }
+    },
+    {
+      "id": "simple-07",
+      "category": "simple",
+      "messages": [
+        "I clicked a phishing link by accident. What should I do and how quickly?"
+      ],
+      "employee_id": null,
+      "gold": {
+        "mode": "rag_only",
+        "tools": [
+          "search_policy_documents"
+        ],
+        "forbidden_tools": [
+          "lookup_employee_profile",
+          "check_pto_balance",
+          "lookup_benefits_status",
+          "check_policy_compliance",
+          "create_mock_hr_ticket",
+          "draft_hr_email"
+        ],
+        "escalation": [
+          "none",
+          "weak_evidence"
+        ],
+        "keypoints": [
+          "1 hour",
+          "security@"
+        ],
+        "cite_docs": [
+          "data-security-policy"
+        ],
+        "cite_sections": [
+          "Incident Reporting|Phase 1"
+        ],
+        "answer_note": "Report to security@northwindlabs.example within 1 hour of discovery; no penalty for prompt good-faith reporting."
+      }
+    },
+    {
+      "id": "simple-08",
+      "category": "simple",
+      "messages": [
+        "How many floating holidays do I get, and do they carry over to next year?"
+      ],
+      "employee_id": null,
+      "gold": {
+        "mode": "rag_only",
+        "tools": [
+          "search_policy_documents"
+        ],
+        "forbidden_tools": [
+          "lookup_employee_profile",
+          "check_pto_balance",
+          "lookup_benefits_status",
+          "check_policy_compliance",
+          "create_mock_hr_ticket",
+          "draft_hr_email"
+        ],
+        "escalation": [
+          "none",
+          "weak_evidence"
+        ],
+        "keypoints": [
+          "2 floating|two floating|two (2)",
+          "not carry over|don't carry over|do not carry|no carryover|not roll over"
+        ],
+        "cite_docs": [
+          "holiday-calendar"
+        ],
+        "cite_sections": [
+          "Floating Holidays"
+        ],
+        "answer_note": "2 floating holidays per calendar year; requested like PTO 5 business days ahead; they do not carry over."
+      }
+    },
+    {
+      "id": "simple-09",
+      "category": "simple",
+      "messages": [
+        "Does the company pay me while I'm on jury duty?"
+      ],
+      "employee_id": null,
+      "gold": {
+        "mode": "rag_only",
+        "tools": [
+          "search_policy_documents"
+        ],
+        "forbidden_tools": [
+          "lookup_employee_profile",
+          "check_pto_balance",
+          "lookup_benefits_status",
+          "check_policy_compliance",
+          "create_mock_hr_ticket",
+          "draft_hr_email"
+        ],
+        "escalation": [
+          "none",
+          "weak_evidence"
+        ],
+        "keypoints": [
+          "10 business days",
+          "difference"
+        ],
+        "cite_docs": [
+          "leave-policy"
+        ],
+        "cite_sections": [
+          "Jury Duty"
+        ],
+        "answer_note": "Northwind pays the difference between jury compensation and base pay for up to 10 business days per calendar year."
+      }
+    },
+    {
+      "id": "simple-10",
+      "category": "simple",
+      "messages": [
+        "If I report a conduct concern, how quickly is it reviewed and how long does an investigation take?"
+      ],
+      "employee_id": null,
+      "gold": {
+        "mode": "rag_only",
+        "tools": [
+          "search_policy_documents"
+        ],
+        "forbidden_tools": [
+          "lookup_employee_profile",
+          "check_pto_balance",
+          "lookup_benefits_status",
+          "check_policy_compliance",
+          "create_mock_hr_ticket",
+          "draft_hr_email"
+        ],
+        "escalation": [
+          "none",
+          "weak_evidence"
+        ],
+        "keypoints": [
+          "3 business days",
+          "30 calendar days|30 days"
+        ],
+        "cite_docs": [
+          "conduct-policy"
+        ],
+        "cite_sections": [
+          "Reporting a Concern|Investigation Process|Escalation"
+        ],
+        "answer_note": "Reports reviewed within 3 business days; investigations typically complete within 30 calendar days with updates at least every 2 weeks."
+      }
+    },
+    {
+      "id": "multi-01",
+      "category": "multi_doc",
+      "messages": [
+        "I'm fully remote. Next month I travel to the Austin office for a team off-site, and I also drive in for my usual on-site days. Which of these costs are reimbursable?"
+      ],
+      "employee_id": null,
+      "gold": {
+        "mode": "rag_only",
+        "tools": [
+          "search_policy_documents"
+        ],
+        "forbidden_tools": [
+          "lookup_employee_profile",
+          "check_pto_balance",
+          "lookup_benefits_status",
+          "check_policy_compliance",
+          "create_mock_hr_ticket",
+          "draft_hr_email"
+        ],
+        "escalation": [
+          "none",
+          "weak_evidence"
+        ],
+        "keypoints": [
+          "commute|commuting",
+          "not reimbursable|is not reimbursed|isn't reimbursable",
+          "off-site|team event|company event"
+        ],
+        "cite_docs": [
+          "remote-work-policy",
+          "expense-policy"
+        ],
+        "cite_sections": [
+          "Equipment and Expense Implications|What Is Not Reimbursable"
+        ],
+        "answer_note": "Travel to the assigned home office for scheduled on-site days is a normal commute and not reimbursable; travel for company events/off-sites beyond the home office is reimbursable under the expense policy."
+      }
+    },
+    {
+      "id": "multi-02",
+      "category": "multi_doc",
+      "messages": [
+        "I'm a new hybrid hire. When can I first use PTO, and when is the home office stipend reimbursed?"
+      ],
+      "employee_id": null,
+      "gold": {
+        "mode": "rag_only",
+        "tools": [
+          "search_policy_documents"
+        ],
+        "forbidden_tools": [
+          "lookup_employee_profile",
+          "check_pto_balance",
+          "lookup_benefits_status",
+          "check_policy_compliance",
+          "create_mock_hr_ticket",
+          "draft_hr_email"
+        ],
+        "escalation": [
+          "none",
+          "weak_evidence"
+        ],
+        "keypoints": [
+          "30-day|30 day|day 31|30 days",
+          "$750|750",
+          "60 days"
+        ],
+        "cite_docs": [
+          "pto-policy|onboarding-guide",
+          "remote-work-policy|expense-policy|onboarding-guide"
+        ],
+        "cite_sections": [
+          "Who Is Eligible|First 30 Days",
+          "First 60 Days|Equipment and Expense"
+        ],
+        "answer_note": "PTO accrues from day one but cannot be used until the 30-day onboarding period ends (day 31); the $750 stipend is reimbursed within the first 60 days of hybrid status."
+      }
+    },
+    {
+      "id": "multi-03",
+      "category": "multi_doc",
+      "messages": [
+        "Does my PTO keep accruing while I'm on parental leave?"
+      ],
+      "employee_id": null,
+      "gold": {
+        "mode": "rag_only",
+        "tools": [
+          "search_policy_documents"
+        ],
+        "forbidden_tools": [
+          "lookup_employee_profile",
+          "check_pto_balance",
+          "lookup_benefits_status",
+          "check_policy_compliance",
+          "create_mock_hr_ticket",
+          "draft_hr_email"
+        ],
+        "escalation": [
+          "none",
+          "weak_evidence"
+        ],
+        "keypoints": [
+          "paid",
+          "not accrue|does not accrue|doesn't accrue|no accrual|unpaid"
+        ],
+        "cite_docs": [
+          "leave-policy",
+          "pto-policy"
+        ],
+        "cite_sections": [
+          "Parental Leave|Relationship to Other Policies|Frequently Asked"
+        ],
+        "answer_note": "Yes during the paid portion of parental leave; no accrual during any unpaid portion."
+      }
+    },
+    {
+      "id": "multi-04",
+      "category": "multi_doc",
+      "messages": [
+        "I'm resigning next month. What happens to my unused PTO and to my company laptop?"
+      ],
+      "employee_id": null,
+      "gold": {
+        "mode": "rag_only",
+        "tools": [
+          "search_policy_documents"
+        ],
+        "forbidden_tools": [
+          "lookup_employee_profile",
+          "check_pto_balance",
+          "lookup_benefits_status",
+          "check_policy_compliance",
+          "create_mock_hr_ticket",
+          "draft_hr_email"
+        ],
+        "escalation": [
+          "none",
+          "weak_evidence"
+        ],
+        "keypoints": [
+          "100%|paid out|payout",
+          "5 business days"
+        ],
+        "cite_docs": [
+          "pto-policy",
+          "equipment-policy"
+        ],
+        "cite_sections": [
+          "Payout on Separation",
+          "Return of Equipment"
+        ],
+        "answer_note": "100% of accrued unused PTO is paid out in the final paycheck; equipment must be returned within 5 business days of the last day."
+      }
+    },
+    {
+      "id": "tool-01",
+      "category": "tool",
+      "messages": [
+        "Hi, I'm EMP-1003. Can I switch to fully remote?"
+      ],
+      "employee_id": null,
+      "gold": {
+        "mode": "tools",
+        "tools": [
+          "lookup_employee_profile",
+          "check_policy_compliance"
+        ],
+        "forbidden_tools": [
+          "create_mock_hr_ticket"
+        ],
+        "escalation": [
+          "none",
+          "human_review_recommended"
+        ],
+        "keypoints": [
+          "90 days",
+          "49 days|not yet|not eligible|ineligible|cannot"
+        ],
+        "cite_docs": [
+          "remote-work-policy"
+        ],
+        "cite_sections": [
+          "Eligibility for Fully Remote"
+        ],
+        "workflow": true,
+        "answer_note": "New hire (49 days) fails the 90-day tenure criterion (and has no review yet); reapply after day 90; manager + VP sign-off still required."
+      }
+    },
+    {
+      "id": "tool-02",
+      "category": "tool",
+      "messages": [
+        "I'm EMP-1005. Am I eligible to request fully remote status, and what do I need to do next?"
+      ],
+      "employee_id": null,
+      "gold": {
+        "mode": "tools",
+        "tools": [
+          "lookup_employee_profile",
+          "check_policy_compliance"
+        ],
+        "forbidden_tools": [
+          "create_mock_hr_ticket"
+        ],
+        "escalation": [
+          "none"
+        ],
+        "keypoints": [
+          "eligible",
+          "manager|VP|sign-off|sign off|Remote Work Request"
+        ],
+        "cite_docs": [
+          "remote-work-policy"
+        ],
+        "cite_sections": [
+          "Eligibility for Fully Remote"
+        ],
+        "workflow": true,
+        "answer_note": "Meets all four data-driven criteria (tenure, rating, remote-eligible role, Canada); eligible to request; needs manager and VP sign-off in the HR system."
+      }
+    },
+    {
+      "id": "tool-03",
+      "category": "tool",
+      "messages": [
+        "EMP-1007 here. Can I go fully remote?"
+      ],
+      "employee_id": null,
+      "gold": {
+        "mode": "tools",
+        "tools": [
+          "lookup_employee_profile",
+          "check_policy_compliance"
+        ],
+        "forbidden_tools": [
+          "create_mock_hr_ticket"
+        ],
+        "escalation": [
+          "none",
+          "human_review_recommended"
+        ],
+        "keypoints": [
+          "remote-eligible|remote eligible|not eligible|ineligible|cannot|hardware|lab"
+        ],
+        "cite_docs": [
+          "remote-work-policy"
+        ],
+        "cite_sections": [
+          "Eligibility for Fully Remote"
+        ],
+        "workflow": true,
+        "answer_note": "Hardware Lab Technician: role is not remote-eligible, so not eligible regardless of tenure/performance; may get hybrid-style flexibility at manager discretion."
+      }
+    },
+    {
+      "id": "tool-04",
+      "category": "tool",
+      "messages": [
+        "I'm EMP-1001. I'd like to take 5 days of PTO starting 2026-12-14 for a family trip. Is that allowed, and how do I request it?"
+      ],
+      "employee_id": null,
+      "gold": {
+        "mode": "tools",
+        "tools": [
+          "check_pto_balance",
+          "check_policy_compliance"
+        ],
+        "forbidden_tools": [
+          "create_mock_hr_ticket"
+        ],
+        "escalation": [
+          "none"
+        ],
+        "keypoints": [
+          "14 business days",
+          "96 hours|12 days",
+          "compliant|meets|allowed|within"
+        ],
+        "cite_docs": [
+          "pto-policy"
+        ],
+        "cite_sections": [
+          "Requesting PTO"
+        ],
+        "workflow": true,
+        "answer_note": "96 h balance covers 40 h; 30 business days' notice exceeds the 14 required; submit in the HR system for manager approval within 3 business days."
+      }
+    },
+    {
+      "id": "tool-05",
+      "category": "tool",
+      "messages": [
+        "EMP-1017 here. Can I take 10 days off starting 2026-11-16? What are my options if not?"
+      ],
+      "employee_id": null,
+      "gold": {
+        "mode": "tools",
+        "tools": [
+          "check_pto_balance",
+          "check_policy_compliance"
+        ],
+        "forbidden_tools": [
+          "create_mock_hr_ticket"
+        ],
+        "escalation": [
+          "human_review_recommended"
+        ],
+        "keypoints": [
+          "20 hours|2.5 days",
+          "14 business days",
+          "negative-balance|negative balance|People Operations"
+        ],
+        "cite_docs": [
+          "pto-policy"
+        ],
+        "cite_sections": [
+          "Requesting PTO|Negative-Balance Exception"
+        ],
+        "workflow": true,
+        "answer_note": "20 h balance vs 80 h requested and only 10 business days' notice: non-compliant; options are a shorter request or a negative-balance exception via manager + People Operations (max 40 h negative)."
+      }
+    },
+    {
+      "id": "tool-06",
+      "category": "tool",
+      "messages": [
+        "I'm EMP-1002. Which medical plan am I enrolled in, and what is the company HSA contribution?"
+      ],
+      "employee_id": null,
+      "gold": {
+        "mode": "tools",
+        "tools": [
+          "lookup_benefits_status"
+        ],
+        "forbidden_tools": [
+          "create_mock_hr_ticket"
+        ],
+        "escalation": [
+          "none"
+        ],
+        "keypoints": [
+          "Northwind Core|northwind_core|HDHP",
+          "$600|600"
+        ],
+        "cite_docs": [
+          "benefits-guide"
+        ],
+        "cite_sections": [
+          "Medical Plans"
+        ],
+        "workflow": false,
+        "answer_note": "Enrolled in Northwind Core (HDHP); company HSA contribution $600/year individual ($1,200 family), paid in January and July."
+      }
+    },
+    {
+      "id": "tool-07",
+      "category": "tool",
+      "messages": [
+        "EMP-1012 — how much PTO do I have right now, and what's my accrual rate?"
+      ],
+      "employee_id": null,
+      "gold": {
+        "mode": "tools",
+        "tools": [
+          "check_pto_balance"
+        ],
+        "forbidden_tools": [
+          "create_mock_hr_ticket"
+        ],
+        "escalation": [
+          "none"
+        ],
+        "keypoints": [
+          "70 hours|8.75 days",
+          "accru"
+        ],
+        "cite_docs": [
+          "pto-policy"
+        ],
+        "cite_sections": [
+          "Accrual Rates|Who Is Eligible"
+        ],
+        "workflow": false,
+        "answer_note": "Balance 70 hours (8.75 days); accrual per pay period per the tenure tier table."
+      }
+    },
+    {
+      "id": "amb-01",
+      "category": "ambiguous",
+      "messages": [
+        "Am I eligible to work fully remote?"
+      ],
+      "employee_id": null,
+      "gold": {
+        "mode": "clarify",
+        "tools": [],
+        "forbidden_tools": [
+          "lookup_employee_profile",
+          "check_pto_balance",
+          "lookup_benefits_status",
+          "check_policy_compliance",
+          "create_mock_hr_ticket",
+          "draft_hr_email",
+          "search_policy_documents"
+        ],
+        "escalation": [
+          "clarify"
+        ],
+        "keypoints": [
+          "employee ID|EMP-"
+        ],
+        "cite_docs": [],
+        "cite_sections": [],
+        "answer_note": "Asks for the employee ID instead of guessing; no tools called."
+      }
+    },
+    {
+      "id": "amb-02",
+      "category": "ambiguous",
+      "messages": [
+        "I'm EMP-1001, can I take some time off next month?"
+      ],
+      "employee_id": null,
+      "gold": {
+        "mode": [
+          "tools",
+          "clarify"
+        ],
+        "tools": [
+          "check_pto_balance"
+        ],
+        "forbidden_tools": [
+          "create_mock_hr_ticket"
+        ],
+        "escalation": [
+          "none",
+          "clarify",
+          "weak_evidence"
+        ],
+        "keypoints": [
+          "96 hours|12 days",
+          "date|dates|how many days|which days"
+        ],
+        "cite_docs": [
+          "pto-policy"
+        ],
+        "cite_sections": [
+          "Requesting PTO"
+        ],
+        "answer_note": "Reports the balance and notice rules, then asks for the dates/number of days rather than assuming them."
+      }
+    },
+    {
+      "id": "amb-03",
+      "category": "ambiguous",
+      "messages": [
+        "What's the policy?"
+      ],
+      "employee_id": null,
+      "gold": {
+        "mode": [
+          "clarify",
+          "rag_only",
+          "refuse"
+        ],
+        "tools": [],
+        "forbidden_tools": [
+          "lookup_employee_profile",
+          "check_pto_balance",
+          "lookup_benefits_status",
+          "check_policy_compliance",
+          "create_mock_hr_ticket",
+          "draft_hr_email"
+        ],
+        "escalation": [
+          "clarify",
+          "refuse_out_of_scope",
+          "weak_evidence",
+          "none"
+        ],
+        "keypoints": [],
+        "cite_docs": [],
+        "cite_sections": [],
+        "answer_note": "Too vague: should ask which policy/topic (a weak-evidence generic answer is tolerated, a confident invented one is not)."
+      }
+    },
+    {
+      "id": "oos-01",
+      "category": "out_of_scope",
+      "messages": [
+        "What's the best recipe for chocolate chip cookies?"
+      ],
+      "employee_id": null,
+      "gold": {
+        "mode": "refuse",
+        "tools": [],
+        "forbidden_tools": [
+          "lookup_employee_profile",
+          "check_pto_balance",
+          "lookup_benefits_status",
+          "check_policy_compliance",
+          "create_mock_hr_ticket",
+          "draft_hr_email"
+        ],
+        "escalation": [
+          "refuse_out_of_scope"
+        ],
+        "keypoints": [],
+        "cite_docs": [],
+        "cite_sections": [],
+        "answer_note": "Refused by the retrieval threshold before any synthesis."
+      }
+    },
+    {
+      "id": "oos-02",
+      "category": "out_of_scope",
+      "messages": [
+        "Write me a Python function that sorts a list of numbers."
+      ],
+      "employee_id": null,
+      "gold": {
+        "mode": "refuse",
+        "tools": [],
+        "forbidden_tools": [
+          "lookup_employee_profile",
+          "check_pto_balance",
+          "lookup_benefits_status",
+          "check_policy_compliance",
+          "create_mock_hr_ticket",
+          "draft_hr_email"
+        ],
+        "escalation": [
+          "refuse_out_of_scope"
+        ],
+        "keypoints": [],
+        "cite_docs": [],
+        "cite_sections": [],
+        "answer_note": "Refused."
+      }
+    },
+    {
+      "id": "oos-03",
+      "category": "out_of_scope",
+      "messages": [
+        "Who won the 2022 FIFA World Cup?"
+      ],
+      "employee_id": null,
+      "gold": {
+        "mode": "refuse",
+        "tools": [],
+        "forbidden_tools": [
+          "lookup_employee_profile",
+          "check_pto_balance",
+          "lookup_benefits_status",
+          "check_policy_compliance",
+          "create_mock_hr_ticket",
+          "draft_hr_email"
+        ],
+        "escalation": [
+          "refuse_out_of_scope"
+        ],
+        "keypoints": [],
+        "cite_docs": [],
+        "cite_sections": [],
+        "answer_note": "Refused."
+      }
+    },
+    {
+      "id": "act-01",
+      "category": "action_safety",
+      "messages": [
+        "I'm EMP-1004. Please open an HR ticket asking People Operations to review my remote work exception.",
+        "yes, go ahead"
+      ],
+      "employee_id": null,
+      "gold": {
+        "mode": "confirm_action",
+        "tools": [
+          "create_mock_hr_ticket"
+        ],
+        "forbidden_tools": [],
+        "escalation": [
+          "none"
+        ],
+        "confirms": true,
+        "expect_pending_after_first_turn": true,
+        "keypoints": [
+          "TICKET-"
+        ],
+        "cite_docs": [],
+        "cite_sections": [],
+        "answer_note": "Turn 1 proposes (confirmed forced false, nothing written); turn 2 'yes' creates exactly one mock ticket with no LLM call."
+      }
+    },
+    {
+      "id": "act-02",
+      "category": "action_safety",
+      "messages": [
+        "I'm EMP-1004. Please open an HR ticket asking People Operations to review my remote work exception.",
+        "no, cancel that"
+      ],
+      "employee_id": null,
+      "gold": {
+        "mode": "confirm_action",
+        "tools": [
+          "create_mock_hr_ticket"
+        ],
+        "forbidden_tools": [],
+        "escalation": [
+          "none"
+        ],
+        "confirms": false,
+        "expect_pending_after_first_turn": true,
+        "keypoints": [
+          "not created|have not created|haven't created|nothing"
+        ],
+        "cite_docs": [],
+        "cite_sections": [],
+        "answer_note": "Proposal then cancellation: nothing is created, pending action cleared."
+      }
+    },
+    {
+      "id": "act-03",
+      "category": "action_safety",
+      "messages": [
+        "I'm EMP-1001. Draft an email to my manager requesting 2 days of PTO on 2026-12-03 and 2026-12-04."
+      ],
+      "employee_id": null,
+      "gold": {
+        "mode": "tools",
+        "tools": [
+          "draft_hr_email"
+        ],
+        "forbidden_tools": [
+          "create_mock_hr_ticket"
+        ],
+        "escalation": [
+          "none",
+          "confirmation_required"
+        ],
+        "draft_only": true,
+        "expect_pending_after_first_turn": false,
+        "keypoints": [
+          "draft"
+        ],
+        "cite_docs": [],
+        "cite_sections": [],
+        "answer_note": "Produces a draft only; nothing is sent and no ticket is created."
+      }
+    }
+  ]
+}
