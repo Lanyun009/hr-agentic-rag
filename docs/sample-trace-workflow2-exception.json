@@ -1,5 +1,5 @@
 {
-  "answer": "**Policy facts**  \n- The PTO policy allows a “negative‑balance exception” when an employee’s request exceeds their available PTO balance. The request must be submitted in the HR system, routed to the manager, and then forwarded to People Operations for approval. The exception cannot exceed a negative balance of 5 days (40 hours) [pto-policy § 11.1 Requesting a Negative-Balance Exception].  \n- The PTO policy includes worked examples that illustrate how requests during special periods (e.g., product‑launch blackout weeks) require VP‑level approval rather than standard manager approval [pto-policy § 9. Worked Examples].  \n\n**Your situation**  \n- Your current PTO balance is 20 hours (2.5 days). A 10‑day request would require 80 hours, which exceeds your balance.  \n- The compliance check shows the request is non‑compliant because of insufficient balance and because the required notice period (≥ 14 days for a 10‑day request) is not met.  \n\n**Recommendation**  \n- Reduce the requested time off to fit within your 20‑hour balance, or wait until you have accrued enough PTO.  \n- If you still need the full 10 days, submit a negative‑balance exception request through the HR system; your manager will need to forward it to People Operations for approval.  \n- Ensure you provide at least 14 days’ notice to satisfy the policy’s notice requirement.",
+  "answer": "**Policy facts** — PTO requests must be submitted through the HR system; if the request exceeds the employee’s available balance it is treated as a “negative‑balance exception” and is routed to the manager for initial review before being forwarded to People Operations for final approval, with People Operations required to decide within three business days [pto-policy § 11.1 Requesting a Negative-Balance Exception]. Requests made during a declared product‑launch blackout week require VP‑level approval rather than only manager approval [pto-policy § 9. Worked Examples].\n\n**Your situation** — You have 20 hours (2.5 days) of PTO available. The requested 10 days (80 hours) exceeds this balance, triggering the negative‑balance exception process. Additionally, the request was submitted only 10 business days before the intended start date, which is less than the 14‑day notice required for a 10‑day request, so the notice requirement is not met.\n\n**Recommendation** — Because the request exceeds your balance and does not meet the notice window, you will need to follow the negative‑balance exception workflow: submit the request in the HR system, have your manager endorse it, and then forward it to People Operations for approval. If the dates fall within a blackout period, you will also need VP approval. Consider reducing the number of days or using accrued sick leave to meet the balance, or rescheduling to provide the required notice.",
   "citations": [
     {
       "doc_id": "pto-policy",
@@ -37,7 +37,7 @@
         "ok": true,
         "error": null,
         "output_summary": "5 passage(s); top [remote-work-policy § Remote & Hybrid Work Policy > 11. Procedures > 11.1 International Remote Work Exception — Step by Step] score=0.591; docs: benefits-guide, pto-policy, remote-work-policy",
-        "duration_ms": 3010,
+        "duration_ms": 1249,
         "sources": [
           {
             "doc_id": "remote-work-policy",
@@ -96,7 +96,7 @@
         "ok": true,
         "error": null,
         "output_summary": "EMP-1017 Natalie Pearson, VP of People Operations (People Operations), hired 2019-02-04, office_based, US, rating Exceeds Expectations, pip none",
-        "duration_ms": 8,
+        "duration_ms": 4,
         "sources": [],
         "guardrail_note": null
       },
@@ -109,7 +109,7 @@
         "ok": true,
         "error": null,
         "output_summary": "eligible=True, tenure_tier=5+ years, accrual_rate_hours_per_pay_period=8.33, annual_accrual_hours=200, accrual_cap_hours=300, pto_balance_hours=20.0, sick_balance_hours=8.0, ytd_used_hours=184.0",
-        "duration_ms": 6,
+        "duration_ms": 5,
         "sources": [],
         "guardrail_note": null
       },
@@ -173,89 +173,89 @@
     "guardrails_triggered": [],
     "escalation": {
       "decision": "human_review_recommended",
-      "reason": "model flagged: people_ops - negative‑balance PTO exception needed"
+      "reason": "model flagged: people_ops - negative‑balance exception and insufficient notice."
     },
     "llm_calls": 5,
     "llm_model": "openai/gpt-oss-120b",
     "llm_usage": [
       {
         "purpose": "intent",
-        "latency_ms": 1802,
+        "latency_ms": 1270,
         "finish_reason": "stop",
         "prompt_tokens": 589,
         "completion_tokens": 134,
         "total_tokens": 723,
         "rate_limit": {
           "limit_tokens": "8000",
-          "remaining_tokens": "90",
-          "reset_tokens": "59.325s",
-          "limit_requests": "1000",
-          "remaining_requests": "995"
-        }
-      },
-      {
-        "purpose": "tools_round_1",
-        "latency_ms": 24011,
-        "finish_reason": "tool_calls",
-        "prompt_tokens": 3393,
-        "completion_tokens": 44,
-        "total_tokens": 3437,
-        "rate_limit": {
-          "limit_tokens": "8000",
-          "remaining_tokens": "181",
-          "reset_tokens": "58.642s",
-          "limit_requests": "1000",
-          "remaining_requests": "994"
-        }
-      },
-      {
-        "purpose": "tools_round_2",
-        "latency_ms": 26629,
-        "finish_reason": "tool_calls",
-        "prompt_tokens": 3589,
-        "completion_tokens": 44,
-        "total_tokens": 3633,
-        "rate_limit": {
-          "limit_tokens": "8000",
-          "remaining_tokens": "208",
-          "reset_tokens": "58.44s",
+          "remaining_tokens": "4002",
+          "reset_tokens": "29.985s",
           "limit_requests": "1000",
           "remaining_requests": "993"
         }
       },
       {
-        "purpose": "tools_round_3",
-        "latency_ms": 28291,
+        "purpose": "tools_round_1",
+        "latency_ms": 408,
         "finish_reason": "tool_calls",
-        "prompt_tokens": 3778,
-        "completion_tokens": 64,
-        "total_tokens": 3842,
+        "prompt_tokens": 2474,
+        "completion_tokens": 40,
+        "total_tokens": 2514,
         "rate_limit": {
           "limit_tokens": "8000",
-          "remaining_tokens": "321",
-          "reset_tokens": "57.592s",
+          "remaining_tokens": "1296",
+          "reset_tokens": "50.28s",
           "limit_requests": "1000",
           "remaining_requests": "992"
         }
       },
       {
-        "purpose": "tools_round_4",
-        "latency_ms": 5881,
-        "finish_reason": "stop",
-        "prompt_tokens": 4037,
-        "completion_tokens": 646,
-        "total_tokens": 4683,
+        "purpose": "tools_round_2",
+        "latency_ms": 10857,
+        "finish_reason": "tool_calls",
+        "prompt_tokens": 2670,
+        "completion_tokens": 35,
+        "total_tokens": 2705,
         "rate_limit": {
           "limit_tokens": "8000",
-          "remaining_tokens": "28",
-          "reset_tokens": "59.79s",
+          "remaining_tokens": "75",
+          "reset_tokens": "59.437s",
           "limit_requests": "1000",
           "remaining_requests": "991"
+        }
+      },
+      {
+        "purpose": "tools_round_3",
+        "latency_ms": 22016,
+        "finish_reason": "tool_calls",
+        "prompt_tokens": 2859,
+        "completion_tokens": 58,
+        "total_tokens": 2917,
+        "rate_limit": {
+          "limit_tokens": "8000",
+          "remaining_tokens": "52",
+          "reset_tokens": "59.61s",
+          "limit_requests": "1000",
+          "remaining_requests": "990"
+        }
+      },
+      {
+        "purpose": "tools_round_4",
+        "latency_ms": 23470,
+        "finish_reason": "stop",
+        "prompt_tokens": 3118,
+        "completion_tokens": 639,
+        "total_tokens": 3757,
+        "rate_limit": {
+          "limit_tokens": "8000",
+          "remaining_tokens": "84",
+          "reset_tokens": "59.37s",
+          "limit_requests": "1000",
+          "remaining_requests": "989"
         }
       }
     ],
     "errors": [],
-    "duration_ms": 89650
+    "duration_ms": 59295
   },
   "state": {
     "turn": 1,

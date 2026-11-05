@@ -118,6 +118,16 @@ Status key: ⬜ not started · 🟡 in progress · ✅ done · 🔴 behind
   counting. Index rebuilt: 233 chunks, same as before. Wrote `render.yaml`
   (`autoDeployTrigger: off`) and `.github/workflows/ci.yml` (test job → deploy hook on green).
 
+- **11-5 (night):** The cloud environment can now reach Groq (the Network secret is attached by
+  the proxy; the env var itself is still a placeholder), so live runs no longer need the local
+  machine. After the token cuts, all three demos ran live from the cloud: workflow 1 in 5.3 s,
+  workflow 2 compliant in 8.6 s, workflow 2 exception in 7.7 s with a fresh rate window (59 s
+  when the window was already half used — a 5-call turn is ~12k tokens against the 8k/min
+  limit). One prompt fix on the way: the tool-economy rule had made the model skip
+  `check_policy_compliance` once; it is now stated as required for eligibility/time-off
+  questions and all three traces show the full sequence. Committed traces refreshed from these
+  cloud runs (they now carry `llm_usage`). Suite: 131/131.
+
 ## Pace check
 Behind by more than half a day? Cut scope in this order: stretch workflows → ablation breadth → UI polish. Never cut: 2 workflows, 5+ MCP tools, deploy, CI, eval metrics, docs, demo.
 

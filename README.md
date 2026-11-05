@@ -155,7 +155,9 @@ provider's remaining-tokens header. That telemetry showed the free tier's 8,000 
 limit (gpt-oss-120b) is the real latency driver: a call that fits the window returns in under a
 second, one that doesn't waits ~25 s for the reset. The fixed part of every call (system prompt
 + tool payload) is therefore kept to ~1.3k tokens (budget-tested), tool descriptions are trimmed
-for the model only, and the RAG payload carries just doc_id/section/text/score.
+for the model only, and the RAG payload carries just doc_id/section/text/score. Measured after
+the cut (cloud, gpt-oss-120b, fresh window): workflow 1 in 5.3 s, workflow 2 in 7.7-8.6 s; a
+turn that starts with the window half used can still wait ~25 s per throttled call.
 
 ## Web app (`app/`)
 FastAPI, one process plus the MCP server subprocess it launches at startup. The web process never

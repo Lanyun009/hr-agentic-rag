@@ -1,12 +1,30 @@
 {
-  "answer": "**Policy facts**  \n- An employee may apply for Fully Remote status only if **all** of the following are true: (1) at least 90 days of continuous employment; (2) most recent performance rating is “Meets Expectations” or higher and no active Performance Improvement Plan; (3) the role is tagged “remote‑eligible”; (4) the employee will work from a country where Northwind Labs has payroll/tax registration (US, Canada, UK); and (5) the manager and department VP must sign off in the HR system’s Remote Work Request workflow. Meeting the criteria makes the employee **eligible to request** Fully Remote status, not an automatic entitlement. [remote-work-policy § Eligibility for Fully Remote Status]\n\n**Your situation**  \n- Tenure: 49 days since hire (requires ≥ 90 days). [remote-work-policy § Eligibility for Fully Remote Status]  \n- Performance rating: none recorded (cannot satisfy the “Meets Expectations” requirement). [remote-work-policy § Eligibility for Fully Remote Status]  \n- Role: remote‑eligible (criterion met). [remote-work-policy § Eligibility for Fully Remote Status]  \n- Country: United States (approved). [remote-work-policy § Eligibility for Fully Remote Status]  \n- Compliance check result: **ineligible to request** Fully Remote status at this time. [remote-work-policy § Eligibility for Fully Remote Status]\n\n**Recommendation**  \nYou will become eligible after completing 90 days of employment and receiving a performance rating of “Meets Expectations” or higher. Continue in your current hybrid arrangement, and once the tenure and rating criteria are satisfied, discuss the request with your manager and department VP through the Remote Work Request workflow. No HR ticket is needed at this moment.",
+  "answer": "**Policy facts** — An employee may apply for Fully Remote status only if all of the following are true: (1) at least 90 days of continuous employment; (2) a performance review rating of “Meets Expectations” or higher and no active Performance Improvement Plan; (3) the role is tagged “remote‑eligible”; and (4) the work location is in a country where Northwind Labs has payroll/tax registration (US, Canada, UK) [remote-work-policy § 2. Eligibility for Fully Remote Status].\n\n**Your situation** — You have been employed for 49 days, which is under the 90‑day requirement, and you have not yet received a performance rating. Your role is remote‑eligible and you are based in the United States, which meets the country criterion.\n\n**Recommendation** — Wait until you reach 90 days of tenure and obtain a performance rating of “Meets Expectations.” Then submit a Fully Remote request through the HR system; your manager and department VP must approve it. If you later wish to work from a non‑approved country, you would need to follow the International Remote Work Exception process [remote-work-policy § 11.1 International Remote Work Exception — Step by Step] and direct questions to People Operations [remote-work-policy § 12. Questions].",
   "citations": [
     {
       "doc_id": "remote-work-policy",
       "title": "Remote & Hybrid Work Policy",
       "section": "Remote & Hybrid Work Policy > 2. Eligibility for Fully Remote Status",
       "snippet": "physical hardware, in-person client sites, or classified/restricted facilities are not remote-eligible. 4. They will work from a country where Northwind Labs has established payroll/tax registration: currently the United States, Canada, and the United Kingdom. Working from any…",
-      "score": 0.6317,
+      "score": 0.678,
+      "tool": "search_policy_documents",
+      "cited_in_answer": true
+    },
+    {
+      "doc_id": "remote-work-policy",
+      "title": "Remote & Hybrid Work Policy",
+      "section": "Remote & Hybrid Work Policy > 11. Procedures > 11.1 International Remote Work Exception — Step by Step",
+      "snippet": "1. **Employee submits a request** in the HR system at least **45 days** before the intended start date, specifying the destination country, duration (up to 90 days/year), and whether it is a one-time trip or a recurring pattern. 2. **People Operations screens for feasibility**:…",
+      "score": 0.625,
+      "tool": "search_policy_documents",
+      "cited_in_answer": true
+    },
+    {
+      "doc_id": "remote-work-policy",
+      "title": "Remote & Hybrid Work Policy",
+      "section": "Remote & Hybrid Work Policy > 12. Questions",
+      "snippet": "Submit Remote Work Requests through the HR system. General questions go to peopleops@northwindlabs.example; International Remote Work Exception questions should be copied to legal@northwindlabs.example.",
+      "score": 0.5915,
       "tool": "search_policy_documents",
       "cited_in_answer": true
     }
@@ -14,7 +32,7 @@
   "pending_action": null,
   "trace": {
     "intent": "remote_work_eligibility",
-    "intent_reason": "User asks to switch to fully remote",
+    "intent_reason": "employee requests switch to fully remote",
     "mode": "tools",
     "employee_id": "EMP-1003",
     "tool_calls": [
@@ -22,38 +40,20 @@
         "step": 1,
         "tool": "search_policy_documents",
         "args": {
-          "query": "remote work eligibility criteria and change work location policy",
+          "query": "remote work eligibility criteria and request process",
           "k": 5
         },
         "ok": true,
         "error": null,
-        "output_summary": "5 passage(s); top [remote-work-policy § Remote & Hybrid Work Policy > 6. Working While Traveling] score=0.651; docs: remote-work-policy",
-        "duration_ms": 3067,
+        "output_summary": "5 passage(s); top [remote-work-policy § Remote & Hybrid Work Policy > 2. Eligibility for Fully Remote Status] score=0.678; docs: remote-work-policy",
+        "duration_ms": 1183,
         "sources": [
-          {
-            "doc_id": "remote-work-policy",
-            "title": "Remote & Hybrid Work Policy",
-            "section": "Remote & Hybrid Work Policy > 6. Working While Traveling",
-            "snippet": "Employees may work from a non-home location (e.g., visiting family, a short vacation rental) for up to **20 consecutive business days** per year without a formal change of work-location status, provided they remain in a country where Northwind Labs has tax registration and…",
-            "score": 0.6514,
-            "tool": "search_policy_documents",
-            "cited_in_answer": false
-          },
-          {
-            "doc_id": "remote-work-policy",
-            "title": "Remote & Hybrid Work Policy",
-            "section": "Remote & Hybrid Work Policy > 9. Worked Examples",
-            "snippet": "**Example D — Short trip while remote.** Sam, Fully Remote in Toronto, wants to work from a lake house in Canada for 10 business days. This is within the 20-consecutive-business-day allowance in Section 6 and within an approved country, so no formal status change or exception…",
-            "score": 0.6474,
-            "tool": "search_policy_documents",
-            "cited_in_answer": false
-          },
           {
             "doc_id": "remote-work-policy",
             "title": "Remote & Hybrid Work Policy",
             "section": "Remote & Hybrid Work Policy > 2. Eligibility for Fully Remote Status",
             "snippet": "physical hardware, in-person client sites, or classified/restricted facilities are not remote-eligible. 4. They will work from a country where Northwind Labs has established payroll/tax registration: currently the United States, Canada, and the United Kingdom. Working from any…",
-            "score": 0.6317,
+            "score": 0.678,
             "tool": "search_policy_documents",
             "cited_in_answer": true
           },
@@ -62,7 +62,7 @@
             "title": "Remote & Hybrid Work Policy",
             "section": "Remote & Hybrid Work Policy > 2. Eligibility for Fully Remote Status",
             "snippet": "An employee may apply for Fully Remote status if **all** of the following are true: 1. They have completed at least **90 days** of continuous employment at Northwind Labs (new hires default to Hybrid or Office-Based for their first 90 days, even if the role was posted as…",
-            "score": 0.6281,
+            "score": 0.6763,
             "tool": "search_policy_documents",
             "cited_in_answer": false
           },
@@ -71,7 +71,25 @@
             "title": "Remote & Hybrid Work Policy",
             "section": "Remote & Hybrid Work Policy > 11. Procedures > 11.1 International Remote Work Exception — Step by Step",
             "snippet": "1. **Employee submits a request** in the HR system at least **45 days** before the intended start date, specifying the destination country, duration (up to 90 days/year), and whether it is a one-time trip or a recurring pattern. 2. **People Operations screens for feasibility**:…",
-            "score": 0.5817,
+            "score": 0.625,
+            "tool": "search_policy_documents",
+            "cited_in_answer": true
+          },
+          {
+            "doc_id": "remote-work-policy",
+            "title": "Remote & Hybrid Work Policy",
+            "section": "Remote & Hybrid Work Policy > 12. Questions",
+            "snippet": "Submit Remote Work Requests through the HR system. General questions go to peopleops@northwindlabs.example; International Remote Work Exception questions should be copied to legal@northwindlabs.example.",
+            "score": 0.5915,
+            "tool": "search_policy_documents",
+            "cited_in_answer": true
+          },
+          {
+            "doc_id": "remote-work-policy",
+            "title": "Remote & Hybrid Work Policy",
+            "section": "Remote & Hybrid Work Policy > 9. Worked Examples",
+            "snippet": "**Example D — Short trip while remote.** Sam, Fully Remote in Toronto, wants to work from a lake house in Canada for 10 business days. This is within the 20-consecutive-business-day allowance in Section 6 and within an approved country, so no formal status change or exception…",
+            "score": 0.588,
             "tool": "search_policy_documents",
             "cited_in_answer": false
           }
@@ -87,7 +105,7 @@
         "ok": true,
         "error": null,
         "output_summary": "EMP-1003 Priya Natarajan, Software Engineer II (Engineering), hired 2026-09-14, hybrid, US, rating None, pip none",
-        "duration_ms": 5,
+        "duration_ms": 4,
         "sources": [],
         "guardrail_note": null
       },
@@ -110,27 +128,9 @@
       {
         "doc_id": "remote-work-policy",
         "title": "Remote & Hybrid Work Policy",
-        "section": "Remote & Hybrid Work Policy > 6. Working While Traveling",
-        "snippet": "Employees may work from a non-home location (e.g., visiting family, a short vacation rental) for up to **20 consecutive business days** per year without a formal change of work-location status, provided they remain in a country where Northwind Labs has tax registration and…",
-        "score": 0.6514,
-        "tool": "search_policy_documents",
-        "cited_in_answer": false
-      },
-      {
-        "doc_id": "remote-work-policy",
-        "title": "Remote & Hybrid Work Policy",
-        "section": "Remote & Hybrid Work Policy > 9. Worked Examples",
-        "snippet": "**Example D — Short trip while remote.** Sam, Fully Remote in Toronto, wants to work from a lake house in Canada for 10 business days. This is within the 20-consecutive-business-day allowance in Section 6 and within an approved country, so no formal status change or exception…",
-        "score": 0.6474,
-        "tool": "search_policy_documents",
-        "cited_in_answer": false
-      },
-      {
-        "doc_id": "remote-work-policy",
-        "title": "Remote & Hybrid Work Policy",
         "section": "Remote & Hybrid Work Policy > 2. Eligibility for Fully Remote Status",
         "snippet": "physical hardware, in-person client sites, or classified/restricted facilities are not remote-eligible. 4. They will work from a country where Northwind Labs has established payroll/tax registration: currently the United States, Canada, and the United Kingdom. Working from any…",
-        "score": 0.6317,
+        "score": 0.678,
         "tool": "search_policy_documents",
         "cited_in_answer": true
       },
@@ -139,22 +139,104 @@
         "title": "Remote & Hybrid Work Policy",
         "section": "Remote & Hybrid Work Policy > 11. Procedures > 11.1 International Remote Work Exception — Step by Step",
         "snippet": "1. **Employee submits a request** in the HR system at least **45 days** before the intended start date, specifying the destination country, duration (up to 90 days/year), and whether it is a one-time trip or a recurring pattern. 2. **People Operations screens for feasibility**:…",
-        "score": 0.5817,
+        "score": 0.625,
+        "tool": "search_policy_documents",
+        "cited_in_answer": true
+      },
+      {
+        "doc_id": "remote-work-policy",
+        "title": "Remote & Hybrid Work Policy",
+        "section": "Remote & Hybrid Work Policy > 12. Questions",
+        "snippet": "Submit Remote Work Requests through the HR system. General questions go to peopleops@northwindlabs.example; International Remote Work Exception questions should be copied to legal@northwindlabs.example.",
+        "score": 0.5915,
+        "tool": "search_policy_documents",
+        "cited_in_answer": true
+      },
+      {
+        "doc_id": "remote-work-policy",
+        "title": "Remote & Hybrid Work Policy",
+        "section": "Remote & Hybrid Work Policy > 9. Worked Examples",
+        "snippet": "**Example D — Short trip while remote.** Sam, Fully Remote in Toronto, wants to work from a lake house in Canada for 10 business days. This is within the 20-consecutive-business-day allowance in Section 6 and within an approved country, so no formal status change or exception…",
+        "score": 0.588,
         "tool": "search_policy_documents",
         "cited_in_answer": false
       }
     ],
-    "retrieval_max_score": 0.6514,
+    "retrieval_max_score": 0.678,
     "answer_basis": "policy_corpus+employee_data",
-    "guardrails_triggered": [],
+    "guardrails_triggered": [
+      "escalation_backstop_applied"
+    ],
     "escalation": {
-      "decision": "none",
-      "reason": ""
+      "decision": "human_review_recommended",
+      "reason": "compliance check not met: check_policy_compliance: 90_days_tenure, performance_and_no_active_pip (model wrote none; refer to People Operations)"
     },
     "llm_calls": 4,
     "llm_model": "openai/gpt-oss-120b",
+    "llm_usage": [
+      {
+        "purpose": "intent",
+        "latency_ms": 906,
+        "finish_reason": "stop",
+        "prompt_tokens": 583,
+        "completion_tokens": 98,
+        "total_tokens": 681,
+        "rate_limit": {
+          "limit_tokens": "8000",
+          "remaining_tokens": "7258",
+          "reset_tokens": "5.564s",
+          "limit_requests": "1000",
+          "remaining_requests": "983"
+        }
+      },
+      {
+        "purpose": "tools_round_1",
+        "latency_ms": 1180,
+        "finish_reason": "tool_calls",
+        "prompt_tokens": 2452,
+        "completion_tokens": 36,
+        "total_tokens": 2488,
+        "rate_limit": {
+          "limit_tokens": "8000",
+          "remaining_tokens": "4717",
+          "reset_tokens": "24.622s",
+          "limit_requests": "1000",
+          "remaining_requests": "982"
+        }
+      },
+      {
+        "purpose": "tools_round_2",
+        "latency_ms": 800,
+        "finish_reason": "tool_calls",
+        "prompt_tokens": 2688,
+        "completion_tokens": 43,
+        "total_tokens": 2731,
+        "rate_limit": {
+          "limit_tokens": "8000",
+          "remaining_tokens": "3399",
+          "reset_tokens": "34.507s",
+          "limit_requests": "1000",
+          "remaining_requests": "981"
+        }
+      },
+      {
+        "purpose": "tools_round_3",
+        "latency_ms": 1232,
+        "finish_reason": "stop",
+        "prompt_tokens": 2949,
+        "completion_tokens": 428,
+        "total_tokens": 3377,
+        "rate_limit": {
+          "limit_tokens": "8000",
+          "remaining_tokens": "858",
+          "reset_tokens": "53.565s",
+          "limit_requests": "1000",
+          "remaining_requests": "980"
+        }
+      }
+    ],
     "errors": [],
-    "duration_ms": 23825
+    "duration_ms": 5320
   },
   "state": {
     "turn": 1,

@@ -159,6 +159,16 @@ run on the scripted model and the in-process MCP double, plus one real-subproces
 A subagent read Render's blueprint spec and caught that `autoDeploy` is deprecated in favour
 of `autoDeployTrigger`.
 
+**2026-11-05, pass 11 — First live runs from the cloud session (Claude Code, cloud).**
+A `/chat` call on the freshly started app returned a model-written intent reason with no error,
+which meant Groq had become reachable from the cloud session: the user's Network secret is
+attached by the egress proxy, while the environment variable stays a placeholder (which is why
+the first day's direct check returned 401 before the secret existed). From then on the cloud
+session ran the demos itself. The first live run after the token cuts finished in 7.7 s but
+skipped the compliance check — the new "two tool calls is typical" wording had been read as a
+budget — so the rule now names the compliance check as required; the next three runs all made
+the full sequence. The committed sample traces were refreshed from these runs.
+
 ## What worked well
 - Letting Claude Code actually run the RAG pipeline (dry-run chunk counts, then a full embed
   + Chroma build, then live retrieval queries) caught two real bugs before they shipped:
