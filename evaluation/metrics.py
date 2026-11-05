@@ -33,6 +33,7 @@ _QUOTES = {0x2018: "'", 0x2019: "'", 0x201C: '"', 0x201D: '"', 0x00A0: " "}
 def norm(text: str) -> str:
     t = unicodedata.normalize("NFKC", text or "").translate(_DASHES).translate(_QUOTES)
     t = t.replace("**", "").replace(" ", " ")
+    t = re.sub(r"(\d)\s+%", r"\1%", t)  # "100 %" (model habit) == "100%" (gold)
     return re.sub(r"\s+", " ", t).strip().lower()
 
 

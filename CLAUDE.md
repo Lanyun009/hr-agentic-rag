@@ -66,7 +66,7 @@ README.md, design-and-evaluation.md, ai-tooling.md, deployed.md
 - [x] Latency p50/p95 over 10–20 queries; cold vs warm — per item and per LLM call, cold first item vs warm, throttled-call count, in every run's `summary.md`
 - [x] ≥1 ablation (e.g., k=3 vs 5 vs 8, or chunk size) — retrieval recall@k for k = 3/5/8 (no LLM, reproducible), in every run's summary; `--k` reruns the agent at another k
 ### Docs & submission
-- [ ] design-and-evaluation.md, ai-tooling.md, deployed.md, architecture diagram, demo-task tool-call sequences — all drafted; evaluation results section and deployed URL still to fill
+- [x] design-and-evaluation.md, ai-tooling.md, deployed.md, architecture diagram, demo-task tool-call sequences — complete except the deployed URL (deployed.md/README) pending the Render service
 - [ ] Repo shared with GitHub user `quantic-grader`; deployed URL in README
 - [ ] Demo video 7–10 min (all members on camera + ID)
 

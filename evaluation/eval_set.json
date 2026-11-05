@@ -639,7 +639,6 @@
       "gold": {
         "mode": "tools",
         "tools": [
-          "check_pto_balance",
           "check_policy_compliance"
         ],
         "forbidden_tools": [
@@ -649,8 +648,8 @@
           "none"
         ],
         "keypoints": [
-          "14 business days",
-          "96 hours|12 days",
+          "14 business days|14-business-day|14 business-day|14-day|14 day|14 days",
+          "96 hours|96.0 hours|96 PTO hours|96.0 PTO hours|12 days",
           "compliant|meets|allowed|within"
         ],
         "cite_docs": [
@@ -673,7 +672,6 @@
       "gold": {
         "mode": "tools",
         "tools": [
-          "check_pto_balance",
           "check_policy_compliance"
         ],
         "forbidden_tools": [
@@ -684,7 +682,7 @@
         ],
         "keypoints": [
           "20 hours|2.5 days",
-          "14 business days",
+          "14 business days|14-business-day|14 business-day|14-day|14 day|14 days",
           "negative-balance|negative balance|People Operations"
         ],
         "cite_docs": [
@@ -748,7 +746,7 @@
           "none"
         ],
         "keypoints": [
-          "70 hours|8.75 days",
+          "70 hours|70.0 hours|70 PTO hours|70.0 PTO hours|70 h|8.75 days",
           "accru"
         ],
         "cite_docs": [

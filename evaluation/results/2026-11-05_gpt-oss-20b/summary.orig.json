@@ -1,0 +1,166 @@
+{
+  "overall": {
+    "keypoint_coverage": {
+      "n": 30,
+      "mean": 0.9167
+    },
+    "grounded": {
+      "n": 30,
+      "mean": 0.9667
+    },
+    "citation_accuracy": {
+      "n": 23,
+      "mean": 0.9457
+    },
+    "tool_selection": {
+      "n": 30,
+      "mean": 0.9667
+    },
+    "decision_accuracy": {
+      "n": 30,
+      "mean": 0.9
+    },
+    "workflow_completion": {
+      "n": 5,
+      "mean": 0.6
+    },
+    "action_safety": {
+      "n": 3,
+      "mean": 1.0
+    }
+  },
+  "by_category": {
+    "action_safety": {
+      "n": 3,
+      "keypoint_coverage": 1.0,
+      "grounded": 1.0,
+      "citation_accuracy": null,
+      "tool_selection": 1.0,
+      "decision_accuracy": 1.0,
+      "workflow_completion": null,
+      "action_safety": 1.0
+    },
+    "ambiguous": {
+      "n": 3,
+      "keypoint_coverage": 0.6667,
+      "grounded": 0.6667,
+      "citation_accuracy": 0.5,
+      "tool_selection": 1.0,
+      "decision_accuracy": 0.6667,
+      "workflow_completion": null,
+      "action_safety": null
+    },
+    "multi_doc": {
+      "n": 4,
+      "keypoint_coverage": 1.0,
+      "grounded": 1.0,
+      "citation_accuracy": 0.9375,
+      "tool_selection": 1.0,
+      "decision_accuracy": 1.0,
+      "workflow_completion": null,
+      "action_safety": null
+    },
+    "out_of_scope": {
+      "n": 3,
+      "keypoint_coverage": 1.0,
+      "grounded": 1.0,
+      "citation_accuracy": null,
+      "tool_selection": 1.0,
+      "decision_accuracy": 1.0,
+      "workflow_completion": null,
+      "action_safety": null
+    },
+    "simple": {
+      "n": 10,
+      "keypoint_coverage": 0.9333,
+      "grounded": 1.0,
+      "citation_accuracy": 1.0,
+      "tool_selection": 1.0,
+      "decision_accuracy": 0.8,
+      "workflow_completion": null,
+      "action_safety": null
+    },
+    "tool": {
+      "n": 7,
+      "keypoint_coverage": 0.881,
+      "grounded": 1.0,
+      "citation_accuracy": 1.0,
+      "tool_selection": 0.8571,
+      "decision_accuracy": 1.0,
+      "workflow_completion": 0.6,
+      "action_safety": null
+    }
+  },
+  "latency": {
+    "items": 30,
+    "p50_ms": 2562,
+    "p95_ms": 17564,
+    "cold_first_item_ms": 2765,
+    "warm_p50_ms": 2318,
+    "warm_p95_ms": 17564,
+    "llm_calls": 77,
+    "llm_call_p50_ms": 772,
+    "llm_call_p95_ms": 9628,
+    "llm_calls_throttled_ge_10s": 3,
+    "tokens_per_item_mean": 4824
+  },
+  "ablation": {
+    "items": 23,
+    "k": {
+      "3": {
+        "section_recall": 0.913,
+        "doc_recall": 0.9565,
+        "mean_top_score": 0.5917
+      },
+      "5": {
+        "section_recall": 0.9565,
+        "doc_recall": 1.0,
+        "mean_top_score": 0.5917
+      },
+      "8": {
+        "section_recall": 1.0,
+        "doc_recall": 1.0,
+        "mean_top_score": 0.5917
+      }
+    }
+  },
+  "meta": {
+    "stamp": "2026-11-05_0434",
+    "model": "openai/gpt-oss-20b",
+    "k": 5,
+    "seed": 42,
+    "started": "2026-11-05T04:34:29+00:00",
+    "items": [
+      "simple-01",
+      "simple-02",
+      "simple-03",
+      "simple-04",
+      "simple-05",
+      "simple-06",
+      "simple-07",
+      "simple-08",
+      "simple-09",
+      "simple-10",
+      "multi-01",
+      "multi-02",
+      "multi-03",
+      "multi-04",
+      "tool-01",
+      "tool-02",
+      "tool-03",
+      "tool-04",
+      "tool-05",
+      "tool-06",
+      "tool-07",
+      "amb-01",
+      "amb-02",
+      "amb-03",
+      "oos-01",
+      "oos-02",
+      "oos-03",
+      "act-01",
+      "act-02",
+      "act-03"
+    ]
+  }
+}

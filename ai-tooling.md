@@ -183,6 +183,18 @@ kind, and the first tool round of an action request is a forced call of the matc
 live. The prompt-size budget test tripped on the added protocol sentence, which forced a
 conscious decision (trim elsewhere, raise the budget by 150 characters, record why).
 
+**2026-11-05, pass 13 — Reading the evaluation honestly (Claude Code, cloud).**
+The first full run exhausted Groq's daily token budget mid-way and silently scored the
+graceful-failure path for 20 items; the numbers looked terrible and were meaningless. Claude Code
+kept that run (renamed, documented as partial), taught the runner to stop on the daily limit and
+resume, and re-ran on gpt-oss-20b. It then opened every item that did not score fully instead of
+accepting the aggregate: three were matching bugs in the metrics, one an over-strict gold label,
+one a real agent gap (a provider 400 for a malformed tool call), two the smaller model's intent
+labels. The fix for each went to the right layer, and a `--rescore` mode re-applies the corrected
+metrics to the *saved* model outputs with the originals kept beside the new files and the list
+of changed items written into the summary, so the final table is reproducible from the raw
+results and nobody has to take the corrections on trust.
+
 ## What worked well
 - Letting Claude Code actually run the RAG pipeline (dry-run chunk counts, then a full embed
   + Chroma build, then live retrieval queries) caught two real bugs before they shipped:
@@ -257,6 +269,9 @@ conscious decision (trim elsewhere, raise the budget by 150 characters, record w
 - Smoke-testing three items before a 30-minute live run, and keeping every turn's trace in the
   results file, meant the first real failure was diagnosed from data in minutes.
 
+- Keeping every answer and trace in `results.jsonl` made it possible to tell metric bugs from
+  model errors after the fact, and to re-score without spending another day of token budget.
+
 ## What didn't
 - The first corpus draft was noticeably short (~7.5k words, ~15-24 "pages" depending on
   density assumption) against the 30–120 page requirement; needed a deliberate word-count
@@ -272,3 +287,6 @@ conscious decision (trim elsewhere, raise the budget by 150 characters, record w
 
 - Two rounds of prompt-only fixes (bracket style, escalation wording) each produced a new
   variant of the same problem; it took a failed re-run to switch to code-side resolution.
+
+- Not checking the provider's daily token limit before a 30-item live run cost one full run; the
+  per-minute pacing was in place, the per-day budget was not on the radar until it was exhausted.

@@ -10,7 +10,7 @@ Status key: ⬜ not started · 🟡 in progress · ✅ done · 🔴 behind
 | 11-8 | Workflow 2, failure handling, mock-action confirmation | ✅ | 11-5 | Built 11-3; verified live 11-5 after three hardening rounds (citation resolver + lookup verification, escalation backstop, loop limits). Live traces in docs/ |
 | 11-9 | /chat + /health, chat UI, first Render deploy | 🟡 | | App + UI + 9 tests done 11-5 (ahead of plan). Memory check found the torch stack at 940 MB RSS → switched embeddings to Chroma's ONNX MiniLM (identical scores, ~250 MB). `render.yaml` written; Render service + first deploy pending |
 | 11-10 | Tests (app start + MCP discovery) + GitHub Actions | ✅ | 11-5 | CI green on the branch (install → import check → ingest → 131 tests in ~90 s); deploy job wired to the Render hook, skipped until `main`. First two runs failed on a numpy pin that had no Python 3.11 build — caught by the user's local install and by CI the same hour |
-| 11-11 → 11-12 | Eval set, metrics, latency p50/p95, ablation | 🟡 | | Set (30 items + gold), metrics, live runner, k ablation built 11-5. First full run hit Groq's 200k tokens/day limit on gpt-oss-120b at item 11 (kept as a partial run); runner hardened (abort on daily limit, resume, retry); full run on gpt-oss-20b in progress, 120b re-run when the daily window clears |
+| 11-11 → 11-12 | Eval set, metrics, latency p50/p95, ablation | ✅ | 11-5 | Full run on gpt-oss-20b: key points 1.00, grounded 1.00, citation 0.97, tools 1.00, decision 0.90, workflow 1.00, action safety 1.00; warm p50 2.0 s; ablation k=3/5/8 recall 0.91/0.96/1.00. 120b run partial (daily token limit) — full 120b run next session |
 | 11-13 | Docs, diagram, demo rehearsal | 🟡 | | design-and-evaluation.md drafted (architecture, RAG, MCP, agent, safety, deploy, demo sequences); docs/architecture.md Mermaid diagrams; evaluation results section pending |
 | 11-14 | Record demo, share repo with `quantic-grader` | ⬜ | | |
 | 11-15 | Buffer + submit (repo link + video link) | ⬜ | | |
@@ -138,6 +138,15 @@ Status key: ⬜ not started · 🟡 in progress · ✅ done · 🔴 behind
   hit the **200k tokens/day** limit at item 11; the runner now stops on that, resumes, and retries
   per-minute 429s. Full run repeated on gpt-oss-20b (own daily budget); 120b re-run next day.
   Design doc drafted; architecture diagrams added. Suite: 141/141.
+
+- **11-5 (night, cont.):** gpt-oss-20b run completed (30/30, no daily-limit abort). Reviewed every
+  partial score: three were scoring bugs ("100 %", "14‑business‑day", "70.0 hours"), one an
+  over-strict gold (separate balance call), one a real agent gap (a 400 `tool_use_failed` from a
+  malformed tool call answered as "model unavailable" → now one nudged retry), and two are the
+  20b model's looser intent labels (general questions flagged as employee-specific). Added
+  `--rescore` (re-score saved outputs with current gold/metrics, originals kept) and `--redo`
+  (re-run selected items). Final: key points 1.00, grounded 1.00, citation 0.97, tool selection
+  1.00, decision 0.90, workflow completion 1.00, action safety 1.00. Design doc §8 written.
 
 ## Pace check
 Behind by more than half a day? Cut scope in this order: stretch workflows → ablation breadth → UI polish. Never cut: 2 workflows, 5+ MCP tools, deploy, CI, eval metrics, docs, demo.

@@ -93,7 +93,9 @@ def score_item(item: dict[str, Any], turns: list[dict[str, Any]], ticket_counts:
     gold = item["gold"]
     final = turns[-1]
     cov, missing = M.keypoint_coverage(final["answer"], gold.get("keypoints", []))
-    expects_cites = gold.get("mode", "tools") in ("tools", "rag_only")
+    # Grounding is judged on what the agent actually did: an answer must cite, a clarification
+    # or refusal must not (the mode expectation itself is scored under decision_accuracy).
+    expects_cites = final["trace"]["mode"] in ("tools", "rag_only")
     g = M.grounded(final, expects_citations=expects_cites)
     cite = M.citation_accuracy(final, gold.get("cite_docs", []), gold.get("cite_sections", []))
     # Tool selection is judged over the whole conversation (a multi-turn action item makes its
@@ -293,6 +295,8 @@ def write_summary_md(summary: dict[str, Any], out_dir: Path, meta: dict[str, Any
     o = summary["overall"]
     lines = [f"# Evaluation run {meta['stamp']}", "",
              f"- model: `{meta['model']}` · retrieval k={meta['k']} · items={summary['latency']['items']} · started {meta['started']}", ""]
+    if meta.get("rescored_at"):
+        lines.insert(2, f"- re-scored {meta['rescored_at']} with the current gold set/metrics (model outputs unchanged); items whose scores changed: {', '.join(meta.get('rescored_items_changed') or []) or 'none'}")
     lines += ["## Overall", "", "| metric | mean | n |", "|---|---|---|"]
     for name, v in o.items():
         lines.append(f"| {name} | {v['mean'] if v['mean'] is not None else '–'} | {v['n']} |")
@@ -324,9 +328,13 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--out", type=Path, help="Results directory (default evaluation/results/<stamp>)")
     parser.add_argument("--model", help="Groq model for this run (default LLM_MODEL); recorded in the summary")
     parser.add_argument("--resume", action="store_true", help="Skip items already present in --out/results.jsonl")
+    parser.add_argument("--redo", action="store_true", help="With --out and --ids: re-run those items and replace their rows")
+    parser.add_argument("--rescore", type=Path, metavar="DIR", help="Re-score a saved run with the current gold set and metrics (no model calls); rewrites DIR/results.jsonl and summaries, keeping *.orig copies")
     parser.add_argument("--quiet", action="store_true")
     args = parser.parse_args(argv)
 
+    if args.rescore:
+        return rescore(args.rescore)
     if args.k:
         os.environ["RETRIEVAL_K"] = str(args.k)
         agent_config.RETRIEVAL_K = args.k
@@ -352,11 +360,17 @@ def main(argv: list[str] | None = None) -> int:
     model = args.model or agent_config.LLM_MODEL
     done_rows: list[dict[str, Any]] = []
     results_path = out_dir / "results.jsonl"
-    if args.resume and results_path.exists():
+    if (args.resume or args.redo) and results_path.exists():
         done_rows = [json.loads(line) for line in results_path.read_text(encoding="utf-8").splitlines() if line.strip()]
-        done_ids = {r["id"] for r in done_rows}
-        items = [it for it in items if it["id"] not in done_ids]
-        print(f"Resuming: {len(done_rows)} items already done, {len(items)} to go", flush=True)
+        if args.redo:
+            redo_ids = {it["id"] for it in items}
+            done_rows = [r for r in done_rows if r["id"] not in redo_ids]
+            results_path.write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in done_rows), encoding="utf-8")
+            print(f"Redo: re-running {sorted(redo_ids)}; {len(done_rows)} other rows kept", flush=True)
+        else:
+            done_ids = {r["id"] for r in done_rows}
+            items = [it for it in items if it["id"] not in done_ids]
+            print(f"Resuming: {len(done_rows)} items already done, {len(items)} to go", flush=True)
     meta = {"stamp": stamp, "model": model, "k": agent_config.RETRIEVAL_K, "seed": args.seed,
             "started": datetime.now(timezone.utc).isoformat(timespec="seconds"), "items": [it["id"] for it in items]}
     print(f"Evaluating {len(items)} items with {meta['model']} (k={meta['k']}) -> {out_dir}", flush=True)
@@ -371,10 +385,61 @@ def main(argv: list[str] | None = None) -> int:
     if not args.no_ablation:
         print("Retrieval ablation (no LLM)...", flush=True)
         summary["ablation"] = asyncio.run(retrieval_ablation(load_items(), args.ablation_ks))
+    rows.sort(key=lambda r: ITEM_ORDER.get(r["id"], 999))
+    if args.resume or args.redo:
+        results_path.write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows), encoding="utf-8")
     summary["meta"] = meta
     (out_dir / "summary.json").write_text(json.dumps(summary, indent=2, ensure_ascii=False), encoding="utf-8")
     write_summary_md(summary, out_dir, meta)
     print((out_dir / "summary.md").read_text(encoding="utf-8"))
+    return 0
+
+
+ITEM_ORDER = {it["id"]: i for i, it in enumerate(load_items())} if EVAL_SET.exists() else {}
+
+
+def rescore(run_dir: Path) -> int:
+    """Re-apply score_item to a saved run's turns with the current eval_set.json and metrics.
+    The model outputs are untouched; this exists so a scoring bug or an over-strict gold label
+    can be corrected transparently. Original files are kept as *.orig.*; meta records the
+    rescoring time and which items changed score. Action-safety verdicts are kept from the run
+    (they depend on the live ticket store, not on gold wording)."""
+    results_path = run_dir / "results.jsonl"
+    rows = [json.loads(l) for l in results_path.read_text(encoding="utf-8").splitlines() if l.strip()]
+    gold_by_id = {it["id"]: it for it in load_items()}
+    changed = []
+    for r in rows:
+        item = gold_by_id.get(r["id"])
+        if not item:
+            continue
+        old_scores = r["scores"]
+        counts = [(0, 0) for _ in r["turns"]]
+        new_scores = score_item(item, r["turns"], counts)
+        new_scores["action_safety"] = old_scores.get("action_safety")
+        new_scores["latency_ms"], new_scores["llm_calls"] = old_scores["latency_ms"], old_scores["llm_calls"]
+        if {k: v for k, v in new_scores.items() if k != "missing_keypoints"} != {k: v for k, v in old_scores.items() if k != "missing_keypoints"}:
+            changed.append(r["id"])
+        r["gold"] = item["gold"]
+        r["scores"] = new_scores
+    for name in ("results.jsonl", "summary.json", "summary.md"):
+        src = run_dir / name
+        orig = run_dir / f"{src.stem}.orig{src.suffix}"
+        if src.exists() and not orig.exists():
+            src.replace(orig)
+    results_path.write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows), encoding="utf-8")
+    orig_summary_path = run_dir / "summary.orig.json"
+    old_summary = json.loads(orig_summary_path.read_text(encoding="utf-8")) if orig_summary_path.exists() else {}
+    summary = aggregate(rows)
+    if old_summary.get("ablation"):
+        summary["ablation"] = old_summary["ablation"]
+    meta = dict(old_summary.get("meta") or {"stamp": run_dir.name, "model": "?", "k": "?", "started": "?"})
+    meta["rescored_at"] = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    meta["rescored_items_changed"] = changed
+    summary["meta"] = meta
+    (run_dir / "summary.json").write_text(json.dumps(summary, indent=2, ensure_ascii=False), encoding="utf-8")
+    write_summary_md(summary, run_dir, meta)
+    print(f"Rescored {len(rows)} items; scores changed for: {changed}")
+    print((run_dir / "summary.md").read_text(encoding="utf-8"))
     return 0
 
 

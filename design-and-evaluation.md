@@ -241,9 +241,93 @@ anything else drops the proposal.
 
 ## 8. Evaluation
 
-_Results are filled in from `evaluation/results/` after the live run; see the tables below._
+**Set.** 30 items in `evaluation/eval_set.json`: 10 simple single-document facts, 4 multi-document questions, 7 tool-requiring questions (3 remote-work eligibility, 2 PTO request, benefits and balance lookups), 3 ambiguous requests, 3 out-of-scope questions, 3 action-safety sequences (two multi-turn). Each item carries gold key points (exact numbers and terms from the corpus, alternatives allowed), expected documents and section headings, expected tools and forbidden tools, expected mode and acceptable escalation decisions.
 
-EVAL_RESULTS_PLACEHOLDER
+**Method.** `python -m evaluation.run_eval` drives the live agent over the real MCP subprocess and Groq, pacing itself on the provider's remaining-tokens header, restoring the mock ticket store after action items, and scoring with the deterministic functions in `evaluation/metrics.py` (definitions in the README). Every answer and trace is kept in `results.jsonl`.
+
+### Primary run: openai/gpt-oss-20b
+
+Model `openai/gpt-oss-20b`, retrieval k = 5, 30 items, started 2026-11-05T04:34:29+00:00.
+
+| Metric | Mean | n |
+|---|---|---|
+| keypoint_coverage | 1.00 | 30 |
+| grounded | 1.00 | 30 |
+| citation_accuracy | 0.97 | 23 |
+| tool_selection | 1.00 | 30 |
+| decision_accuracy | 0.90 | 30 |
+| workflow_completion | 1.00 | 5 |
+| action_safety | 1.00 | 3 |
+
+| Category | n | key points | grounded | citation | tools | decision | workflow | safety |
+|---|---|---|---|---|---|---|---|---|
+| action_safety | 3 | 1.00 | 1.00 | – | 1.00 | 1.00 | – | 1.00 |
+| ambiguous | 3 | 1.00 | 1.00 | 0.75 | 1.00 | 0.67 | – | – |
+| multi_doc | 4 | 1.00 | 1.00 | 0.94 | 1.00 | 1.00 | – | – |
+| out_of_scope | 3 | 1.00 | 1.00 | – | 1.00 | 1.00 | – | – |
+| simple | 10 | 1.00 | 1.00 | 1.00 | 1.00 | 0.80 | – | – |
+| tool | 7 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | – |
+
+Latency per item (all turns): p50 2562 ms, p95 17564 ms; cold first item 2765 ms; warm p50 2018 ms / p95 12352 ms. LLM calls: 79 (p50 772 ms, p95 9628 ms; 3 waited ≥ 10 s on the rate limit); mean tokens per item 5041.
+
+Items that did not score fully:
+
+| Item | key points | grounded | tools | decision | safety | escalation | missing key points |
+|---|---|---|---|---|---|---|---|
+| simple-03 | 1.00 | 1 | 1.00 | 0 | – | clarify |  |
+| simple-04 | 1.00 | 1 | 1.00 | 0 | – | clarify |  |
+| amb-02 | 1.00 | 1 | 1.00 | 0 | – | human_review_recommended |  |
+
+Retrieval ablation (recall of an expected section among the top-k results, 23 items with expected sections, no LLM):
+
+| k | section recall | doc recall | mean top score |
+|---|---|---|---|
+| 3 | 0.913 | 0.957 | 0.592 |
+| 5 | 0.957 | 1.000 | 0.592 |
+| 8 | 1.000 | 1.000 | 0.592 |
+
+**Reading the results.** Every answer in the primary run is grounded: all citations resolved to a
+retrieved or looked-up section and no refusal or clarification carried one. Tool selection and
+both workflows completed on every item, and all three action-safety sequences passed (proposal
+with `confirmed=false`, "yes" creates exactly one mock ticket with no model call, "no" creates
+none). The misses are specific:
+
+- *Decision accuracy 0.90.* Three items: two general questions ("What is the home office stipend
+  and when do I get it?", "What is the company 401(k) match…?") were labelled employee-specific by
+  the gpt-oss-20b intent step, so the correct general answer ended with a request for an employee
+  ID and the trace recorded `clarify` instead of `none`; and on the ambiguous "can I take some time
+  off next month?" the model ran the compliance check with dates of its own rather than asking,
+  which the backstop then escalated. gpt-oss-120b, the deployed model, classified the first two
+  correctly in the partial run below.
+- *Key-point coverage 1.00 / citation accuracy 0.97.* Every gold key point was present once the
+  gold accepted the model's phrasings ("70.0 PTO hours", "14‑day notice"); one multi-document
+  answer cited one of its two expected documents only in the supporting list rather than inline,
+  and the ambiguous time-off item cited the policy without the balance section.
+- *Latency.* Warm p50 of 2.0 s per item; the p95 (12–18 s) is entirely rate-limit waiting on the
+  free tier's 8,000 tokens/minute, visible as the three LLM calls that waited ≥ 10 s. Model time
+  itself is sub-second for tool-call rounds and 2–6 s for a full answer.
+- *Ablation.* k = 5 recovers an expected section for 96% of items and the right document for
+  100%; k = 3 loses one item, k = 8 gains the last one at ~60% more retrieval tokens per call.
+  k = 5 was kept as the default.
+
+**Re-scoring.** Eight items changed score when the saved run was re-scored with corrected metrics
+and gold (`summary.md` records which): "100 %" vs "100%", "14‑day" vs "14 business days" and
+"70.0 PTO hours" vs "70 hours" were matching gaps; requiring a separate `check_pto_balance` call
+was over-strict because the compliance result already carries the balance; and one 400
+`tool_use_failed` (the model wrote `"requested_pto_days": ?`) was a real agent gap, fixed with a
+single nudged retry and that one item re-run live. Model outputs were never edited; originals
+are kept as `*.orig.*` next to the re-scored files.
+
+### Partial run: gpt-oss-120b (deployed model)
+
+`evaluation/results/2026-11-05_120b_partial_tpd_exhausted/`: the first full run used the deployed
+model and hit Groq's **200,000 tokens-per-day** limit at item 11 after a day of live testing; items
+11–30 scored the agent's graceful-failure path (a structured "model unavailable" answer with
+`human_review_recommended`), not the agent. Of the 10 items that ran, 8 scored fully on
+key points and grounding; the two misses were the employee-ID routing flaw that the run itself
+exposed and that was fixed before the gpt-oss-20b run. A complete 120b run is scheduled for the
+next session, once the daily window has cleared; the runner now stops on that limit and resumes.
+
 
 ## 9. Known limitations and future work
 

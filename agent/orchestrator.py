@@ -373,6 +373,14 @@ class Orchestrator:
                 trace.guardrail("action_tool_force_rejected")
                 resp = self.llm.chat(messages, tools=offered_tools or None)
                 self._record_llm(trace, f"tools_round_{round_no + 1}", resp)
+            if not resp.ok and _is_tool_call_parse_error(resp.error):
+                # Live eval: the model wrote `"requested_pto_days": ?` and the provider rejected the
+                # generation (400 tool_use_failed). That is a bad generation, not an outage: nudge
+                # once and retry instead of answering "model unavailable".
+                trace.guardrail("tool_call_parse_retry")
+                messages.append({"role": "user", "content": prompts.TOOL_CALL_RETRY_NOTE})
+                resp = self.llm.chat(messages, tools=offered_tools or None)
+                self._record_llm(trace, f"tools_round_{round_no + 1}_retry", resp)
             if not resp.ok:
                 return "", f"llm_error: {resp.error}"
             if not resp.tool_calls:
@@ -719,6 +727,11 @@ def _compact_for_model(tool: str, result: dict[str, Any]) -> str:
     if len(text) > config.TOOL_OUTPUT_MAX_CHARS:
         text = text[: config.TOOL_OUTPUT_MAX_CHARS] + '... [truncated]"}'
     return text
+
+
+def _is_tool_call_parse_error(error: str | None) -> bool:
+    e = (error or "").lower()
+    return "tool_use_failed" in e or "failed to parse tool call" in e or "tool call arguments" in e
 
 
 def _split_escalation(answer_text: str) -> tuple[str, str | None]:

@@ -948,3 +948,24 @@ async def test_workflow1_end_to_end_over_real_mcp_subprocess():
     assert trace.tool_calls[2].raw_output["eligible_to_request"] is False
     assert trace.answer_basis == "policy_corpus+employee_data"
     assert any(c["cited_in_answer"] for c in result.citations)
+
+
+@pytest.mark.asyncio
+async def test_rejected_tool_call_is_retried_once_with_a_nudge():
+    """Live eval: the model emitted `"requested_pto_days": ?`, the provider returned 400
+    tool_use_failed, and the agent answered 'model unavailable'. One nudged retry instead."""
+    from agent.llm import LLMResponse
+
+    mcp = _pto_mcp()
+    llm = ScriptedLLM(
+        [
+            intent_json("pto_request_guidance", needs_employee_data=True, search_query="PTO notice"),
+            LLMResponse(error="BadRequestError: Error code: 400 - {'error': {'code': 'tool_use_failed', 'message': 'Failed to parse tool call arguments as JSON'}}"),
+            text_response("**Policy facts**\n- 14 days' notice [pto-policy § 4. Requesting PTO].\n\nHow many days, and from which date?\n\nESCALATION: none"),
+        ]
+    )
+    result = await Orchestrator(mcp, llm).run_turn("I'm EMP-1001, can I take some time off next month?")
+    assert "tool_call_parse_retry" in result.trace.guardrails_triggered
+    assert result.answer != prompts.LLM_UNAVAILABLE_ANSWER and "How many days" in result.answer
+    assert prompts.TOOL_CALL_RETRY_NOTE in llm.calls[2]["messages"][-1]["content"]
+    assert [u["purpose"] for u in result.trace.llm_usage] == ["intent", "tools_round_1", "tools_round_1_retry"]

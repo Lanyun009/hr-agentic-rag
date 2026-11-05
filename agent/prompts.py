@@ -78,6 +78,12 @@ NO_EMPLOYEE_ID_NOTE = (
 
 CANCELLED_ACTION_ANSWER = "Understood — I have not created anything. Let me know if you'd like to change the details or do something else."
 
+TOOL_CALL_RETRY_NOTE = (
+    "(Your previous tool call was rejected because its arguments were not valid JSON. Call the tool "
+    "again with complete, valid arguments; if a required value is unknown, do not guess it: answer "
+    "with what you have and ask the user for the missing value.)"
+)
+
 LLM_UNAVAILABLE_ANSWER = (
     "I'm temporarily unable to reach the language model, so I can't compose an answer right now. "
     "Please try again in a moment; if this keeps happening, contact People Operations directly."
