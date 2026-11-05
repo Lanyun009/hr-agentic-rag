@@ -125,11 +125,34 @@ async def test_mcp_tools_to_groq_uses_discovered_schemas():
     tools = await InProcessMCP().list_tools()
     groq_tools = mcp_tools_to_groq(tools)
     assert {t["function"]["name"] for t in groq_tools} == {t["name"] for t in tools}
+    by_name = {t["name"]: t for t in tools}
     for t in groq_tools:
         assert t["type"] == "function"
-        assert t["function"]["description"]
-        assert t["function"]["parameters"]["type"] == "object"
-        assert "title" not in t["function"]["parameters"]
+        fn = t["function"]
+        assert fn["description"] and len(fn["description"]) <= config.TOOL_DESCRIPTION_MAX_CHARS + 1
+        full = " ".join(by_name[fn["name"]]["description"].split())
+        assert fn["description"].split(".")[0].rstrip("…") in full  # still the real description, just shorter
+        params = fn["parameters"]
+        assert params["type"] == "object"
+        dumped = json.dumps(params)
+        assert "title" not in dumped and '"null"' not in dumped  # schema-generator noise removed
+        assert set(params["properties"]) == set(by_name[fn["name"]]["input_schema"]["properties"])
+        assert params.get("required") == by_name[fn["name"]]["input_schema"].get("required")
+    # Optional parameters survive as plain typed, non-required properties.
+    compliance = next(t for t in groq_tools if t["function"]["name"] == "check_policy_compliance")["function"]["parameters"]
+    assert compliance["properties"]["requested_pto_days"]["type"] == "number"
+    assert "requested_pto_days" not in compliance["required"]
+
+
+@pytest.mark.asyncio
+async def test_per_call_prompt_stays_inside_the_free_tier_budget():
+    """Groq's free tier allows 8k tokens/minute for gpt-oss-120b and a workflow turn makes 4-5
+    calls, so the fixed part of every call (system prompt + tool payload) must stay small.
+    Budget: ~1.3k tokens at the ~4.6 chars/token measured live."""
+    tools = await InProcessMCP().list_tools()
+    payload_chars = len(json.dumps(mcp_tools_to_groq(tools)))
+    assert len(prompts.SYSTEM_PROMPT) <= 3400, len(prompts.SYSTEM_PROMPT)
+    assert payload_chars <= 4000, payload_chars
 
 
 # --- orchestrator decisions --------------------------------------------------------------------

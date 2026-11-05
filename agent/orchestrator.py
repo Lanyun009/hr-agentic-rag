@@ -650,8 +650,17 @@ def _compact_for_model(tool: str, result: dict[str, Any]) -> str:
         for key in ("results", "chunks"):
             items = result.get(key)
             if isinstance(items, list):
+                # doc_id + section are the citation key; title duplicates doc_id, and the echo of
+                # the query/filters/count is noise. Every token here is paid on every later call.
+                for noise in ("query", "k", "doc_id_filter", "section_filter", "count"):
+                    compact.pop(noise, None)
                 compact[key] = [
-                    {k: v for k, v in item.items() if k in ("doc_id", "title", "section", "text", "score")}
+                    {
+                        "doc_id": item.get("doc_id"),
+                        "section": item.get("section"),
+                        "text": item.get("text"),
+                        **({"score": round(item["score"], 2)} if isinstance(item.get("score"), (int, float)) else {}),
+                    }
                     if isinstance(item, dict)
                     else item
                     for item in items

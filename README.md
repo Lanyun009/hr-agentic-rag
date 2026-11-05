@@ -148,9 +148,11 @@ becomes a verified citation with its snippet (`citation_verified_by_lookup`); if
 it is left as written and flagged `citation_not_in_retrieved_sources`. If a compliance check comes back
 non-compliant and the model still writes `ESCALATION: none`, the orchestrator overrides it
 (`escalation_backstop_applied`). Each trace lists every LLM call with tokens, latency and the
-provider's remaining-tokens header, so a slow turn can be attributed to the model or to
-free-tier throttling. Expect roughly 20-40 s per workflow turn on the free tier, more when
-throttled.
+provider's remaining-tokens header. That telemetry showed the free tier's 8,000 tokens/minute
+limit (gpt-oss-120b) is the real latency driver: a call that fits the window returns in under a
+second, one that doesn't waits ~25 s for the reset. The fixed part of every call (system prompt
++ tool payload) is therefore kept to ~1.3k tokens (budget-tested), tool descriptions are trimmed
+for the model only, and the RAG payload carries just doc_id/section/text/score.
 
 ## Run locally
 ```bash

@@ -51,4 +51,9 @@ TOOL_OUTPUT_MAX_CHARS: int = int(os.getenv("TOOL_OUTPUT_MAX_CHARS", "6000"))
 # How many prior conversation turns (user+assistant pairs) are replayed to the model.
 HISTORY_MAX_TURNS: int = int(os.getenv("HISTORY_MAX_TURNS", "6"))
 
+# Tool descriptions are trimmed to this many characters when offered to the model (the MCP
+# server keeps the full docstrings). Measured against Groq's 8k tokens-per-minute free tier:
+# the untrimmed 8-tool payload alone was ~1.4k tokens on every call.
+TOOL_DESCRIPTION_MAX_CHARS: int = int(os.getenv("TOOL_DESCRIPTION_MAX_CHARS", "200"))
+
 SEED: int = int(os.getenv("SEED", "42"))

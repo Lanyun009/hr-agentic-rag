@@ -45,7 +45,7 @@ README.md, design-and-evaluation.md, ai-tooling.md, deployed.md
 - [ ] ≥1 multi-document question
 ### Agent
 - [x] Interprets intent, decides RAG-only vs tools, calls MCP tools, synthesizes answer — `agent/orchestrator.py`; tools discovered via `list_tools()` and passed to Groq tool-calling, never hardcoded
-- [x] ≥2 multi-step workflows (planned: **Remote work eligibility**, **PTO request guidance**; stretch: expense compliance, HR case triage) — workflow 1 verified live (`docs/sample-trace-workflow1.json`); workflow 2 (`--demo pto-request`, `--demo pto-request-exception`) built with scripted-model tests; live run of workflow 2 still to be captured
+- [x] ≥2 multi-step workflows (planned: **Remote work eligibility**, **PTO request guidance**; stretch: expense compliance, HR case triage) — workflow 1 verified live (`docs/sample-trace-workflow1.json`); workflow 2 verified live on 11-5 (`docs/sample-trace-workflow2.json`, `docs/sample-trace-workflow2-exception.json`: correct tool order, escalation in both directions, all citations resolved)
 - [x] Visible operational trace: tools, args, outputs, sources, answer basis, escalation decision (no chain-of-thought) — `agent/trace.py`; `Trace.to_dict()` for /chat, `Trace.to_text()` for the CLI
 - [x] Graceful failure: MCP down, missing employee ID, weak evidence, ambiguous → ask to clarify — all four paths covered in `tests/test_agent.py`, plus LLM-unavailable (401/429) degrade path
 - [x] No irreversible actions: tickets/emails are mock and require explicit user confirmation — `confirmed` forced false on every model call; only an explicit user "yes" in a later turn replays the stored proposal with `confirmed=true`; tests prove the model can't self-confirm

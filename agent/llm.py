@@ -62,23 +62,65 @@ class LLM(Protocol):
     ) -> LLMResponse: ...
 
 
-def mcp_tools_to_groq(mcp_tools: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """[{"name","description","input_schema"}] -> OpenAI/Groq function-tool payload."""
+def mcp_tools_to_groq(
+    mcp_tools: list[dict[str, Any]], max_description_chars: int | None = None
+) -> list[dict[str, Any]]:
+    """[{"name","description","input_schema"}] -> OpenAI/Groq function-tool payload.
+
+    The payload is sent on every tool-loop call, so it is kept lean: descriptions are cut to
+    their first sentences within `max_description_chars` (the MCP server keeps the full text)
+    and the schema generator's `title` fields are dropped. Names, parameters, types, enums,
+    defaults and `required` are passed through unchanged.
+    """
+    limit = config.TOOL_DESCRIPTION_MAX_CHARS if max_description_chars is None else max_description_chars
     out: list[dict[str, Any]] = []
     for t in mcp_tools:
-        schema = dict(t.get("input_schema") or {"type": "object", "properties": {}})
-        schema.pop("title", None)  # schema-generator noise the model doesn't need
+        schema = _lean_schema(dict(t.get("input_schema") or {"type": "object", "properties": {}}))
         out.append(
             {
                 "type": "function",
                 "function": {
                     "name": t["name"],
-                    "description": (t.get("description") or "").strip(),
+                    "description": _trim_description(t.get("description") or "", limit),
                     "parameters": schema,
                 },
             }
         )
     return out
+
+
+def _trim_description(text: str, limit: int) -> str:
+    text = " ".join(text.split())
+    if len(text) <= limit:
+        return text
+    cut = text[:limit]
+    # Prefer ending on a sentence boundary; fall back to the last word.
+    for mark in (". ", "; "):
+        idx = cut.rfind(mark)
+        if idx >= limit // 2:
+            return cut[: idx + 1]
+    return cut.rsplit(" ", 1)[0].rstrip(",;:") + "…"
+
+
+def _lean_schema(schema: Any) -> Any:
+    """Drop schema-generator noise the model doesn't need: `title` at every depth, `default:
+    null`, and the `anyOf: [{type: X}, {type: "null"}]` wrapper the generator emits for
+    `Optional[X]` (the parameter stays optional because it is not in `required`)."""
+    if isinstance(schema, dict):
+        any_of = schema.get("anyOf")
+        if isinstance(any_of, list) and len(any_of) == 2 and {"type": "null"} in any_of:
+            other = next(v for v in any_of if v != {"type": "null"})
+            merged = {k: v for k, v in schema.items() if k != "anyOf"}
+            merged.update(other)
+            schema = merged
+        return {
+            k: _lean_schema(v)
+            for k, v in schema.items()
+            if k != "title" and not (k == "default" and v is None)
+        }
+    if isinstance(schema, list):
+        return [_lean_schema(v) for v in schema]
+    return schema
 
 
 class GroqLLM:

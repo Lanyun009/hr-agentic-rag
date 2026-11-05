@@ -7,7 +7,7 @@ Status key: ⬜ not started · 🟡 in progress · ✅ done · 🔴 behind
 |---|---|---|---|---|
 | 11-2 → 11-4 | Corpus + mock_data + RAG ingestion/retrieval/citations/guardrails | ✅ | 11-3 | Corpus, mock_data, rag/ done 11-2; citation rendering + out-of-corpus threshold guardrail done 11-3 in the agent layer |
 | 11-5 → 11-7 | MCP server (8 tools) + client, agent loop, workflow 1 | ✅ | 11-3 | Server + client 11-2; agent loop, guardrails, trace, CLI 11-3; workflow 1 verified live on 11-3 from the local machine (Groq had retired `llama-3.3-70b-versatile`; switched to `openai/gpt-oss-120b`). Cloud env still needs a valid `GROQ_API_KEY` |
-| 11-8 | Workflow 2, failure handling, mock-action confirmation | 🟡 | | Failure handling + mock-action confirmation done 11-3 with workflow 1; workflow 2 (PTO request guidance) built 11-3 with 3 scripted-model tests (compliant, exception/escalation, missing dates). Live run pending |
+| 11-8 | Workflow 2, failure handling, mock-action confirmation | ✅ | 11-5 | Built 11-3; verified live 11-5 after three hardening rounds (citation resolver + lookup verification, escalation backstop, loop limits). Live traces in docs/ |
 | 11-9 | /chat + /health, chat UI, first Render deploy | ⬜ | | Watch 512 MB RAM limit |
 | 11-10 | Tests (app start + MCP discovery) + GitHub Actions | ⬜ | | |
 | 11-11 → 11-12 | Eval set, metrics, latency p50/p95, ablation | ⬜ | | |
@@ -95,6 +95,15 @@ Status key: ⬜ not started · 🟡 in progress · ✅ done · 🔴 behind
   snippet (`citation_verified_by_lookup`), a nonexistent one stays flagged; verification lookups
   are excluded from tool-failure escalation; a bare section number can no longer text-match
   inside another number ("1" vs "11.1"). Suite: 121/121. Live re-run pending.
+
+- **11-5 (later):** Workflow 2 passed live on both paths; traces committed. The new per-call
+  telemetry explained the 1-2 minute turns: Groq's free tier allows **8,000 tokens/minute** for
+  gpt-oss-120b, each tool-loop call cost ~3.4-4k prompt tokens, and a turn makes 4-5 calls —
+  calls inside the window took <1 s, calls that hit the window waited 24-28 s for the reset.
+  Measured the prompt composition (system prompt ~1,040 tok, tool payload ~1,400, retrieved
+  chunks ~880, reminder ~85) and cut it: compact system prompt (same rules), tool descriptions
+  trimmed to 200 chars and schema noise (`title`, nullable `anyOf`, null defaults) stripped for the model only, RAG payload reduced
+  to doc_id/section/text/score. Budget test added so it can't regrow. Live re-measure pending.
 
 ## Pace check
 Behind by more than half a day? Cut scope in this order: stretch workflows → ablation breadth → UI polish. Never cut: 2 workflows, 5+ MCP tools, deploy, CI, eval metrics, docs, demo.

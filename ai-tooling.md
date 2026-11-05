@@ -132,6 +132,17 @@ surfaced on its own: a bare "§ 1" text-matched inside "11.1" — caught by a sc
 any live run. Test doubles were extended with a hermetic `get_policy_section` so the agent
 suite stays index-free.
 
+**2026-11-05, pass 9 — Latency was the rate limiter, not the model (Claude Code, cloud + local).**
+With both workflows passing live, the per-call telemetry added two passes earlier paid off:
+the trace showed `tpm_limit=8000`, `tpm_left` dropping to double digits, and the exact calls
+that waited 24-28 s — every one of them arrived with the window exhausted, while identical
+calls inside the window took 0.6 s. The cloud session then measured the prompt composition
+(calibrated against the live token count) and found the fixed overhead was the problem: a
+1,040-token system prompt and a 1,400-token tool payload on every call. It rewrote the prompt
+to the same rules in half the space, trimmed tool descriptions for the model only (the MCP
+server keeps its docstrings), stripped schema-generator `title` noise, and slimmed the RAG
+payload, then pinned the result with a budget test so later prompt edits can't silently undo it.
+
 ## What worked well
 - Letting Claude Code actually run the RAG pipeline (dry-run chunk counts, then a full embed
   + Chroma build, then live retrieval queries) caught two real bugs before they shipped:
@@ -192,6 +203,10 @@ suite stays index-free.
 - Treating "the model cited something real that wasn't retrieved" as a verification problem
   (look it up) rather than a discipline problem (forbid it) turned a recurring failure into a
   feature the grader can see: the citation list now carries the snippet of the verified section.
+
+- Instrumenting before optimizing: the rate-limit headers turned a vague "it's slow" into
+  "these three calls each waited for the minute window", and the char-per-token calibration
+  against a real call made the prompt budget a number rather than a guess.
 
 ## What didn't
 - The first corpus draft was noticeably short (~7.5k words, ~15-24 "pages" depending on
