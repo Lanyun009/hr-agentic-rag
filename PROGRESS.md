@@ -148,6 +148,33 @@ Status key: ⬜ not started · 🟡 in progress · ✅ done · 🔴 behind
   (re-run selected items). Final: key points 1.00, grounded 1.00, citation 0.97, tool selection
   1.00, decision 0.90, workflow completion 1.00, action safety 1.00. Design doc §8 written.
 
+## Handoff — what remains and how to do it without a Claude session
+
+Everything on the checklist is done except the public URL, the demo video, and the repo share.
+All commands below run from the repo root on the Mac with `.venv` active and the Groq key in `.env`.
+
+1. **Finish the gpt-oss-120b evaluation** (the deployed model). A run was started 11-5 ~06:10 UTC
+   into `evaluation/results/2026-11-05_gpt-oss-120b/`; it stops on Groq's 200k tokens/day limit
+   and continues with:
+   ```bash
+   python -m evaluation.run_eval --model openai/gpt-oss-120b --out evaluation/results/2026-11-05_gpt-oss-120b --resume
+   ```
+   Then refresh the tables in the design doc (first dir = primary run) and commit:
+   ```bash
+   python -m scripts.render_eval_section evaluation/results/2026-11-05_gpt-oss-120b evaluation/results/2026-11-05_gpt-oss-20b --write
+   ```
+   Update the "Reading the results" paragraph by hand if the 120b misses differ from the 20b ones.
+   Each full run needs ~150k of the 200k daily tokens, so do nothing else on that model that day.
+2. **Deploy.** Render dashboard → New → Blueprint → pick the repo (it reads `render.yaml`) → enter
+   `GROQ_API_KEY` when prompted. Copy the service's Deploy Hook URL into GitHub → Settings →
+   Secrets → Actions → `RENDER_DEPLOY_HOOK_URL`. Merge `claude/sweet-gauss-3tyec6` into `main`
+   (pull request or merge); the CI deploy job fires when tests pass. Put the URL in `README.md`
+   (top) and `deployed.md`; check `<url>/health` shows 8 tools and `index.warm: true`.
+3. **Demo video.** Follow `docs/demo-script.md` (7–10 min, camera + ID). Rehearse locally with
+   `LLM_MODEL=openai/gpt-oss-20b` in `.env` to spare the 120b daily budget for the recording.
+4. **Share the repo** with GitHub user `quantic-grader` (Settings → Collaborators), then tick the
+   submission checklist below.
+
 ## Pace check
 Behind by more than half a day? Cut scope in this order: stretch workflows → ablation breadth → UI polish. Never cut: 2 workflows, 5+ MCP tools, deploy, CI, eval metrics, docs, demo.
 
