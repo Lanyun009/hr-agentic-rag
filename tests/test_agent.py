@@ -179,16 +179,33 @@ async def test_greeting_makes_no_tool_calls():
 
 
 @pytest.mark.asyncio
-async def test_employee_specific_request_without_id_asks_instead_of_guessing():
+async def test_employee_specific_request_without_id_answers_generally_and_asks_for_it():
+    """No ID: the general policy is answered with only the policy tools offered (so no record can
+    be guessed), the model is told to ask for the ID, and the trace records a clarification."""
     mcp = InProcessMCP()
-    llm = ScriptedLLM([intent_json("remote_work_eligibility", needs_employee_data=True)])
+    llm = ScriptedLLM(
+        [
+            intent_json("remote_work_eligibility", needs_employee_data=True),
+            text_response("**Policy facts**\n- 90 days of tenure are required [remote-work-policy § 2. Eligibility for Fully Remote Status].\n\nShare your employee ID (e.g. EMP-1001) and I can check your record.\n\nESCALATION: none"),
+        ]
+    )
     result = await Orchestrator(mcp, llm).run_turn("Am I eligible to work fully remote?")
-    assert result.trace.mode == "clarify"
+    assert result.trace.mode == "rag_only"
     assert result.trace.escalation == "clarify"
     assert "missing_employee_id" in result.trace.guardrails_triggered
-    assert result.answer == prompts.ASK_EMPLOYEE_ID
-    assert mcp.calls == []                 # no tool was called with a guessed ID
-    assert result.trace.llm_calls == 1     # only the intent call; no synthesis
+    assert [n for n, _ in mcp.calls] == ["search_policy_documents"]      # no employee tool, no guessed ID
+    assert not llm.offered_tool_names(1) & {"lookup_employee_profile", "check_policy_compliance"}
+    assert any(prompts.NO_EMPLOYEE_ID_NOTE in m["content"] for m in llm.calls[1]["messages"] if m["role"] == "user")
+    assert "EMP-1001" in result.answer
+
+
+@pytest.mark.asyncio
+async def test_action_request_without_id_still_asks_first():
+    mcp = InProcessMCP()
+    llm = ScriptedLLM([intent_json("action_request", needs_employee_data=True)])
+    result = await Orchestrator(mcp, llm).run_turn("Please open an HR ticket about my remote work exception.")
+    assert result.trace.mode == "clarify" and result.answer == prompts.ASK_EMPLOYEE_ID
+    assert mcp.calls == [] and result.trace.llm_calls == 1
 
 
 @pytest.mark.asyncio

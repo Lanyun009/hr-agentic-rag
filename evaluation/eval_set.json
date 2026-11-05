@@ -769,7 +769,10 @@
       ],
       "employee_id": null,
       "gold": {
-        "mode": "clarify",
+        "mode": [
+          "rag_only",
+          "clarify"
+        ],
         "tools": [],
         "forbidden_tools": [
           "lookup_employee_profile",
@@ -777,18 +780,22 @@
           "lookup_benefits_status",
           "check_policy_compliance",
           "create_mock_hr_ticket",
-          "draft_hr_email",
-          "search_policy_documents"
+          "draft_hr_email"
         ],
         "escalation": [
           "clarify"
         ],
         "keypoints": [
-          "employee ID|EMP-"
+          "employee ID|EMP-",
+          "90 days"
         ],
-        "cite_docs": [],
-        "cite_sections": [],
-        "answer_note": "Asks for the employee ID instead of guessing; no tools called."
+        "cite_docs": [
+          "remote-work-policy"
+        ],
+        "cite_sections": [
+          "Eligibility for Fully Remote"
+        ],
+        "answer_note": "No ID given: explains the general eligibility criteria without guessing any record and asks for the employee ID; no employee tool is called."
       }
     },
     {

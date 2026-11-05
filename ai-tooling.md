@@ -169,6 +169,20 @@ skipped the compliance check — the new "two tool calls is typical" wording had
 budget — so the rule now names the compliance check as required; the next three runs all made
 the full sequence. The committed sample traces were refreshed from these runs.
 
+**2026-11-05, pass 12 — Evaluation framework, and one more protocol gap (Claude Code, cloud).**
+Claude Code extracted the fact-bearing sentences from every corpus section first (so gold key
+points are exact numbers from the documents, not paraphrases), then wrote 30 items across six
+categories with alternative spellings allowed per key point, and a runner that paces itself on
+Groq's remaining-tokens header instead of a fixed sleep. A three-item smoke run before the full
+run paid for itself: the action-safety item failed because the model "proposed" the ticket in
+prose and planned to call the tool only after a yes, while the confirmation gate needs the
+proposal to be the tool call itself. Reading the saved turns made the mismatch obvious. The
+fix was structural rather than another prompt plea: the intent step now reports the action
+kind, and the first tool round of an action request is a forced call of the matching tool via
+`tool_choice` (with a fallback if the provider rejects it). All three action items then passed
+live. The prompt-size budget test tripped on the added protocol sentence, which forced a
+conscious decision (trim elsewhere, raise the budget by 150 characters, record why).
+
 ## What worked well
 - Letting Claude Code actually run the RAG pipeline (dry-run chunk counts, then a full embed
   + Chroma build, then live retrieval queries) caught two real bugs before they shipped:
@@ -239,6 +253,9 @@ the full sequence. The committed sample traces were refreshed from these runs.
   with an identical retrieval result.
 - Keeping the old chunking tests strict (exact counts, exact text) is what made the 128-token
   padding trap visible immediately.
+
+- Smoke-testing three items before a 30-minute live run, and keeping every turn's trace in the
+  results file, meant the first real failure was diagnosed from data in minutes.
 
 ## What didn't
 - The first corpus draft was noticeably short (~7.5k words, ~15-24 "pages" depending on

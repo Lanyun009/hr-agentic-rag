@@ -89,8 +89,9 @@ A manual orchestration loop (no agent framework) that, for each user message:
    proposes a clarifying question if the request is ambiguous.
 2. **Decides RAG-only vs tools** — in code, not by the model: employee-specific intents go to
    `tools` mode (all MCP tools offered); everything else is `rag_only` (only the policy tools
-   are offered). An employee-specific request with no employee ID gets a clarifying question
-   instead of a guessed ID.
+   are offered). An employee-specific request with no employee ID is answered from the general
+   policy with only the policy tools offered, so no record can be guessed, and ends by asking
+   for the ID; an action request without an ID gets the clarifying question straight away.
 3. **Retrieval gate** — the orchestrator always calls `search_policy_documents` first. If the
    best similarity is below `RETRIEVAL_SCORE_REFUSE` (0.35) the question is refused as
    out-of-corpus *before any synthesis call*; between 0.35 and `RETRIEVAL_SCORE_WEAK` (0.45) it

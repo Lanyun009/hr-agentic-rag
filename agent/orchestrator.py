@@ -176,13 +176,21 @@ class Orchestrator:
             return self._finish(question, state, trace)
 
         needs_employee_data = intent["needs_employee_data"] or intent["intent"] in EMPLOYEE_INTENTS
-        if needs_employee_data and not state.employee_id:
+        missing_id = needs_employee_data and not state.employee_id
+        if missing_id and intent["intent"] == "action_request":
+            # An action needs a record to act on; nothing sensible can be done without the ID.
             trace.mode = "clarify"
-            trace.escalation, trace.escalation_reason = "clarify", "employee-specific request without an employee ID"
+            trace.escalation, trace.escalation_reason = "clarify", "action request without an employee ID"
             trace.guardrail("missing_employee_id")
             return self._finish(prompts.ASK_EMPLOYEE_ID, state, trace)
+        if missing_id:
+            # Live eval: "how far in advance do I need to request PTO?" was met with a request for
+            # an employee ID. Better: answer the general policy (no employee tools offered, so no
+            # data can be guessed) and ask for the ID at the end for a personalised check.
+            trace.guardrail("missing_employee_id")
+            trace.escalation, trace.escalation_reason = "clarify", "employee-specific phrasing without an employee ID; answered the general policy and asked for the ID"
 
-        trace.mode = "tools" if needs_employee_data else "rag_only"
+        trace.mode = "tools" if (needs_employee_data and not missing_id) else "rag_only"
 
         # 4. Retrieval gate: always search the corpus first; refuse below the threshold.
         search_query = intent["search_query"] or user_message
@@ -225,6 +233,8 @@ class Orchestrator:
         answer, cited = await self._resolve_and_verify_citations(answer, trace)
         trace.answer_basis = self._answer_basis(trace)
         self._decide_escalation(trace, state, band, model_escalation)
+        if missing_id and trace.escalation in ("none", "weak_evidence"):
+            trace.escalation, trace.escalation_reason = "clarify", "employee-specific phrasing without an employee ID; answered the general policy and asked for the ID"
         return self._finish(answer, state, trace, citations=cited)
 
     # ------------------------------------------------------------------ intent ----------
@@ -300,6 +310,9 @@ class Orchestrator:
                 f"\n\n(Note: if the following detail matters for the answer, ask for it at the end: "
                 f"{intent['clarification_question']})"
             )
+        if intent.get("needs_employee_data") or intent.get("intent") in EMPLOYEE_INTENTS:
+            if not state.employee_id:
+                user_content += "\n\n" + prompts.NO_EMPLOYEE_ID_NOTE
         if intent.get("intent") == "action_request":
             # Live eval: asked to "open an HR ticket", the model produced an eligibility analysis
             # and never touched the ticket tool. The intent step already knows this is an action

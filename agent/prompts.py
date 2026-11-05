@@ -40,7 +40,7 @@ Fields:
     "greeting"                 (hello / thanks / small talk with no HR question)
     "out_of_scope"             (not an HR topic for this company, e.g. weather, coding help, recipes, other companies)
     "unclear"                  (too vague or ambiguous to act on without more detail)
-- "needs_employee_data": true if answering properly requires this specific employee's records (tenure, rating, balance, enrollment, status); false if the question is about policy in general.
+- "needs_employee_data": true only if the answer depends on this person's own record values (their balance, tenure, rating, enrollment, eligibility status, a specific request they describe). A rule that applies to everyone is a policy question even when phrased with "I" or "my" ("how far in advance do I need to request PTO?", "what is the 401(k) match?") -> false.
 - "clarification_needed": true if you must ask the user something before you can act (ambiguous request, missing essential detail). Do NOT set this just because an employee ID is missing; that is handled separately.
 - "clarification_question": the single question to ask, or null.
 - "action_kind": for "action_request" only: "ticket" if the user wants an HR ticket/case opened, "email" if they want an email drafted; otherwise null.
@@ -68,6 +68,12 @@ GREETING_ANSWER = (
 ASK_EMPLOYEE_ID = (
     "To check that against your own records I need your employee ID (format EMP-NNNN, e.g. "
     "EMP-1001). Could you share it? If you'd rather not, I can explain the general policy instead."
+)
+
+NO_EMPLOYEE_ID_NOTE = (
+    "(No employee ID was given. Answer from the policy in general: do not assume or invent any "
+    "personal data, skip the Your situation part, and end by offering to check their own record "
+    "if they share their employee ID, e.g. EMP-1001.)"
 )
 
 CANCELLED_ACTION_ANSWER = "Understood — I have not created anything. Let me know if you'd like to change the details or do something else."
