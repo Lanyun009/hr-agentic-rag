@@ -9,7 +9,7 @@ Status key: ⬜ not started · 🟡 in progress · ✅ done · 🔴 behind
 | 11-5 → 11-7 | MCP server (8 tools) + client, agent loop, workflow 1 | ✅ | 11-3 | Server + client 11-2; agent loop, guardrails, trace, CLI 11-3; workflow 1 verified live on 11-3 from the local machine (Groq had retired `llama-3.3-70b-versatile`; switched to `openai/gpt-oss-120b`). Cloud env still needs a valid `GROQ_API_KEY` |
 | 11-8 | Workflow 2, failure handling, mock-action confirmation | ✅ | 11-5 | Built 11-3; verified live 11-5 after three hardening rounds (citation resolver + lookup verification, escalation backstop, loop limits). Live traces in docs/ |
 | 11-9 | /chat + /health, chat UI, first Render deploy | 🟡 | | App + UI + 9 tests done 11-5 (ahead of plan). Memory check found the torch stack at 940 MB RSS → switched embeddings to Chroma's ONNX MiniLM (identical scores, ~250 MB). `render.yaml` written; Render service + first deploy pending |
-| 11-10 | Tests (app start + MCP discovery) + GitHub Actions | 🟡 | | App-start test (real subprocess) + MCP discovery test exist; `.github/workflows/ci.yml` written 11-5 (test job + deploy-on-green job); first run pending push |
+| 11-10 | Tests (app start + MCP discovery) + GitHub Actions | ✅ | 11-5 | CI green on the branch (install → import check → ingest → 131 tests in ~90 s); deploy job wired to the Render hook, skipped until `main`. First two runs failed on a numpy pin that had no Python 3.11 build — caught by the user's local install and by CI the same hour |
 | 11-11 → 11-12 | Eval set, metrics, latency p50/p95, ablation | ⬜ | | |
 | 11-13 | Docs, diagram, demo rehearsal | ⬜ | | |
 | 11-14 | Record demo, share repo with `quantic-grader` | ⬜ | | |

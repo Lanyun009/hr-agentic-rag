@@ -58,7 +58,7 @@ README.md, design-and-evaluation.md, ai-tooling.md, deployed.md
 ### Deploy
 - [ ] Render free tier, shareable URL, env vars documented, cold-start behavior documented — `render.yaml` written (free plan, build = install + ingest, health check `/health`, autoDeployTrigger off); service not created yet
 ### CI/CD
-- [x] GitHub Actions on push/PR: install, import/start check, tests (incl. app-start test + MCP discovery/call test); deploy only if green — `.github/workflows/ci.yml` (deploy job on main calls the Render deploy hook after the test job); first CI run pending push
+- [x] GitHub Actions on push/PR: install, import/start check, tests (incl. app-start test + MCP discovery/call test); deploy only if green — `.github/workflows/ci.yml` (deploy job on main calls the Render deploy hook after the test job); green on the branch since run 3 (2026-11-05, ~90 s), after two failures caused by a numpy pin with no Python 3.11 build
 ### Evaluation
 - [ ] 20–30 items: simple, multi-doc, tool-requiring, ambiguous, out-of-scope — with gold answers
 - [ ] Answer quality: groundedness, citation accuracy (+ partial match)
