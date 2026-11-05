@@ -310,8 +310,9 @@ none). The misses are specific:
   100%; k = 3 loses one item, k = 8 gains the last one at ~60% more retrieval tokens per call.
   k = 5 was kept as the default.
 
-**Re-scoring.** Eight items changed score when the saved run was re-scored with corrected metrics
-and gold (`summary.md` records which): "100 %" vs "100%", "14‑day" vs "14 business days" and
+**Re-scoring.** Seven items changed score across three re-scoring passes of the saved run
+(simple-04, tool-04, tool-05, tool-07, amb-01, amb-02, amb-03; `summary.md` lists the items
+changed by the latest pass, `*.orig.*` hold the untouched first scoring): "100 %" vs "100%", "14‑day" vs "14 business days" and
 "70.0 PTO hours" vs "70 hours" were matching gaps; requiring a separate `check_pto_balance` call
 was over-strict because the compliance result already carries the balance; and one 400
 `tool_use_failed` (the model wrote `"requested_pto_days": ?`) was a real agent gap, fixed with a
