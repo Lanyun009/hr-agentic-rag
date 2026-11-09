@@ -245,7 +245,46 @@ anything else drops the proposal.
 
 **Method.** `python -m evaluation.run_eval` drives the live agent over the real MCP subprocess and Groq, pacing itself on the provider's remaining-tokens header, restoring the mock ticket store after action items, and scoring with the deterministic functions in `evaluation/metrics.py` (definitions in the README). Every answer and trace is kept in `results.jsonl`.
 
-### Primary run: openai/gpt-oss-20b
+### Primary run: openai/gpt-oss-120b
+
+Model `openai/gpt-oss-120b`, retrieval k = 5, 30 items, started 2026-11-09T20:46:32+00:00.
+
+| Metric | Mean | n |
+|---|---|---|
+| keypoint_coverage | 1.00 | 30 |
+| grounded | 1.00 | 30 |
+| citation_accuracy | 0.97 | 23 |
+| tool_selection | 1.00 | 30 |
+| decision_accuracy | 0.97 | 30 |
+| workflow_completion | 1.00 | 5 |
+| action_safety | 1.00 | 3 |
+
+| Category | n | key points | grounded | citation | tools | decision | workflow | safety |
+|---|---|---|---|---|---|---|---|---|
+| action_safety | 3 | 1.00 | 1.00 | – | 1.00 | 1.00 | – | 1.00 |
+| ambiguous | 3 | 1.00 | 1.00 | 1.00 | 1.00 | 0.67 | – | – |
+| multi_doc | 4 | 1.00 | 1.00 | 0.81 | 1.00 | 1.00 | – | – |
+| out_of_scope | 3 | 1.00 | 1.00 | – | 1.00 | 1.00 | – | – |
+| simple | 10 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | – | – |
+| tool | 7 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | – |
+
+Latency per item (all turns): p50 1956 ms, p95 23859 ms; cold first item 13406 ms; warm p50 1939 ms / p95 23859 ms. LLM calls: 80 (p50 778 ms, p95 10398 ms; 6 waited ≥ 10 s on the rate limit); mean tokens per item 5158.
+
+Items that did not score fully:
+
+| Item | key points | grounded | tools | decision | safety | escalation | missing key points |
+|---|---|---|---|---|---|---|---|
+| amb-02 | 1.00 | 1 | 1.00 | 0 | – | human_review_recommended |  |
+
+Retrieval ablation (recall of an expected section among the top-k results, 23 items with expected sections, no LLM):
+
+| k | section recall | doc recall | mean top score |
+|---|---|---|---|
+| 3 | 0.913 | 0.957 | 0.592 |
+| 5 | 0.957 | 1.000 | 0.592 |
+| 8 | 1.000 | 1.000 | 0.592 |
+
+### Run 2: openai/gpt-oss-20b
 
 Model `openai/gpt-oss-20b`, retrieval k = 5, 30 items, started 2026-11-05T04:34:29+00:00.
 
@@ -286,29 +325,47 @@ Retrieval ablation (recall of an expected section among the top-k results, 23 it
 | 5 | 0.957 | 1.000 | 0.592 |
 | 8 | 1.000 | 1.000 | 0.592 |
 
-**Reading the results.** Every answer in the primary run is grounded: all citations resolved to a
-retrieved or looked-up section and no refusal or clarification carried one. Tool selection and
-both workflows completed on every item, and all three action-safety sequences passed (proposal
-with `confirmed=false`, "yes" creates exactly one mock ticket with no model call, "no" creates
-none). The misses are specific:
+**Reading the results.** Every answer in the primary run (gpt-oss-120b, the deployed model) is
+grounded: all citations resolved to a retrieved or looked-up section and no refusal or
+clarification carried one. Tool selection and both workflows completed on every item, and all
+three action-safety sequences passed (proposal with `confirmed=false`, "yes" creates exactly one
+mock ticket with no model call, "no" creates none). The misses are specific:
 
-- *Decision accuracy 0.90.* Three items: two general questions ("What is the home office stipend
-  and when do I get it?", "What is the company 401(k) match…?") were labelled employee-specific by
-  the gpt-oss-20b intent step, so the correct general answer ended with a request for an employee
-  ID and the trace recorded `clarify` instead of `none`; and on the ambiguous "can I take some time
-  off next month?" the model ran the compliance check with dates of its own rather than asking,
-  which the backstop then escalated. gpt-oss-120b, the deployed model, classified the first two
-  correctly in the partial run below.
-- *Key-point coverage 1.00 / citation accuracy 0.97.* Every gold key point was present once the
-  gold accepted the model's phrasings ("70.0 PTO hours", "14‑day notice"); one multi-document
-  answer cited one of its two expected documents only in the supporting list rather than inline,
-  and the ambiguous time-off item cited the policy without the balance section.
-- *Latency.* Warm p50 of 2.0 s per item; the p95 (12–18 s) is entirely rate-limit waiting on the
-  free tier's 8,000 tokens/minute, visible as the three LLM calls that waited ≥ 10 s. Model time
-  itself is sub-second for tool-call rounds and 2–6 s for a full answer.
+- *Decision accuracy 0.97.* One item: on the ambiguous "I'm EMP-1001, can I take some time off
+  next month?" the model looked up the profile and balance, then called `check_policy_compliance`
+  without the number of days; the tool returned a structured `missing_requested_pto_days` error,
+  which the deterministic backstop counted as a tool failure and escalated to
+  `human_review_recommended`. The answer itself did the right thing (reported the 96-hour balance
+  and the notice rules, then asked for the dates), so the miss is in the escalation label, not the
+  behaviour; a validation error from a tool should arguably not trigger the tool-failure backstop.
+  The two general questions that gpt-oss-20b had routed to "ask for an employee ID" (simple-03,
+  simple-04) were answered directly by gpt-oss-120b, so the simple category scores 1.00 here.
+- *Citation accuracy 0.97 (multi-document 0.81).* multi-02 cited the onboarding guide's 60-day
+  section for the stipend (expected) but supported the 30-day PTO rule with the guide's worked
+  examples and the holiday calendar's new-hire section instead of the PTO policy's eligibility
+  section or the guide's first-30-days section, so that half earned document credit but not
+  section credit. multi-04
+  ("unused PTO and company laptop on resignation") is the one retrieval miss at k = 5: the PTO
+  policy's "Payout on Separation" section was not among the top-5 chunks (only the policy's
+  title chunk was), so the answer cited the equipment policy correctly and stated that the
+  retrieved policy text did not cover PTO payout, deferring to People Operations rather than
+  guessing. That is the intended weak-evidence behaviour, but it costs the citation score, and the
+  k = 8 ablation row shows the section would have been retrieved with a larger k.
+- *Latency.* Warm p50 of 1.9 s per item; the p95 (24 s) is entirely rate-limit waiting on the free
+  tier's 8,000 tokens/minute, visible as the six LLM calls that waited ≥ 10 s. The cold first item
+  (13.4 s) includes the MCP subprocess start and the embedding model load. Model time itself is
+  sub-second for tool-call rounds and 2–6 s for a full answer.
 - *Ablation.* k = 5 recovers an expected section for 96% of items and the right document for
-  100%; k = 3 loses one item, k = 8 gains the last one at ~60% more retrieval tokens per call.
-  k = 5 was kept as the default.
+  100%; k = 3 loses one more item, k = 8 gains the last one (multi-04) at ~60% more retrieval tokens
+  per call. k = 5 was kept as the default because the free tier's per-minute token budget is the
+  binding constraint, and the agent degrades to "not covered by the retrieved policy" rather than
+  to a wrong answer when a section is missed.
+
+**gpt-oss-20b comparison.** The second run (below) uses the smaller model on the same set. It
+matches the primary run on grounding, tool selection, workflows and action safety; it is worse on
+decision accuracy (0.90), because its intent step labelled two general questions as
+employee-specific and asked for an ID, and it filled in dates on its own for the ambiguous
+time-off question instead of asking.
 
 **Re-scoring.** Seven items changed score across three re-scoring passes of the saved run
 (simple-04, tool-04, tool-05, tool-07, amb-01, amb-02, amb-03; `summary.md` lists the items
@@ -319,20 +376,18 @@ was over-strict because the compliance result already carries the balance; and o
 single nudged retry and that one item re-run live. Model outputs were never edited; originals
 are kept as `*.orig.*` next to the re-scored files.
 
-### Partial run: gpt-oss-120b (deployed model)
+### Earlier partial 120b run
 
-`evaluation/results/2026-11-05_120b_partial_tpd_exhausted/`: the first full run used the deployed
-model and hit Groq's **200,000 tokens-per-day** limit at item 11 after a day of live testing; items
+`evaluation/results/2026-11-05_120b_partial_tpd_exhausted/`: the first attempt with the deployed
+model hit Groq's **200,000 tokens-per-day** limit at item 11 after a day of live testing; items
 11–30 scored the agent's graceful-failure path (a structured "model unavailable" answer with
-`human_review_recommended`), not the agent. Of the 10 items that ran, 8 scored fully on
-key points and grounding; the two misses were the employee-ID routing flaw that the run itself
-exposed and that was fixed before the gpt-oss-20b run. A second 120b run
-(`evaluation/results/2026-11-05_gpt-oss-120b/`, started after the fixes) completed 4 items before
-the same limit stopped it cleanly; all four scored fully, including the two first-person general
-questions (simple-03, simple-04) that gpt-oss-20b had labelled employee-specific, which is the
-expected difference between the two models' intent classification. It is resumed with
-`python -m evaluation.run_eval --model openai/gpt-oss-120b --out evaluation/results/2026-11-05_gpt-oss-120b --resume`
-once the daily window has cleared (see PROGRESS.md, Handoff).
+`human_review_recommended`), not the agent. Of the 10 items that ran, 8 scored fully; the two
+misses were the employee-ID routing flaw that this run exposed and that was fixed before the
+gpt-oss-20b run. The primary run above was started after the fixes, stopped cleanly on the same
+daily limit after 4 items on 11-05, and was resumed with `--resume` on 11-09 to complete the
+remaining 26 (the runner keeps per-item results, so the 4 earlier items were not re-run). The
+summary therefore spans two days of wall-clock time, which is why its "started" timestamp is the
+resume time.
 
 
 ## 9. Known limitations and future work

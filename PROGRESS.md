@@ -148,12 +148,24 @@ Status key: ⬜ not started · 🟡 in progress · ✅ done · 🔴 behind
   (re-run selected items). Final: key points 1.00, grounded 1.00, citation 0.97, tool selection
   1.00, decision 0.90, workflow completion 1.00, action safety 1.00. Design doc §8 written.
 
+- **11-9:** Local checkout fast-forwarded to the cloud commits (11 behind). Resumed the
+  gpt-oss-120b run with `--resume`: 26 remaining items in ~25 min, no daily-limit abort, 30/30
+  complete in `evaluation/results/2026-11-05_gpt-oss-120b/`. Scores: key points 1.00, grounded
+  1.00, citation 0.97, tool selection 1.00, decision 0.97, workflows 1.00, action safety 1.00;
+  warm p50 1.9 s, p95 24 s (rate-limit waits). Two imperfect items, both analysed in the design
+  doc: amb-02 asked for dates correctly but the compliance tool's `missing_requested_pto_days`
+  validation error tripped the tool-failure backstop (escalation label wrong, behaviour right);
+  multi-04 is the single k=5 retrieval miss (PTO "Payout on Separation" not in top-5), answered
+  as "not covered" rather than guessed. Design doc tables regenerated with 120b as the primary
+  run and the narrative rewritten; the gpt-oss-20b run is now the comparison. Possible follow-up
+  if time allows: exclude tool *validation* errors from the escalation backstop (one test).
+
 ## Handoff — what remains and how to do it without a Claude session
 
 Everything on the checklist is done except the public URL, the demo video, and the repo share.
 All commands below run from the repo root on the Mac with `.venv` active and the Groq key in `.env`.
 
-1. **Finish the gpt-oss-120b evaluation** (the deployed model). A run was started 11-5 ~06:10 UTC
+1. ~~**Finish the gpt-oss-120b evaluation**~~ — done 11-9 (30/30, see the entry above). Kept for reference: A run was started 11-5 ~06:10 UTC
    into `evaluation/results/2026-11-05_gpt-oss-120b/`; it stopped on Groq's 200k tokens/day limit
    after 4 items (all four fully correct, incl. the two the 20b misrouted) and continues with:
    ```bash
