@@ -56,7 +56,7 @@ README.md, design-and-evaluation.md, ai-tooling.md, deployed.md
 - [x] Chat UI; `POST /chat` → answer, citations, snippets, tool trace; `GET /health` → app + MCP status — `app/main.py` + `app/static/` (demo buttons, citations, pending-action confirm/cancel, trace panel); 9 app tests incl. real-subprocess app-start
 - [x] Grader can reproduce 2 demo tasks (UI buttons + curl examples in README) — demo buttons from `/api/demos`; curl examples in README "Web app"
 ### Deploy
-- [ ] Render free tier, shareable URL, env vars documented, cold-start behavior documented — `render.yaml` written (free plan, build = install + ingest, health check `/health`, autoDeployTrigger off); service not created yet
+- [x] Render free tier, shareable URL, env vars documented, cold-start behavior documented — live at https://hr-agentic-rag-60du.onrender.com since 2026-11-09 (Blueprint from `render.yaml`); `/health` shows 8 tools + warm index; cold start measured at 42 s in `deployed.md`
 ### CI/CD
 - [x] GitHub Actions on push/PR: install, import/start check, tests (incl. app-start test + MCP discovery/call test); deploy only if green — `.github/workflows/ci.yml` (deploy job on main calls the Render deploy hook after the test job); green on the branch since run 3 (2026-11-05, ~90 s), after two failures caused by a numpy pin with no Python 3.11 build
 ### Evaluation

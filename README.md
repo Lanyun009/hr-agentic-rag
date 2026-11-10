@@ -2,7 +2,8 @@
 
 Agentic HR assistant for the fictional company Northwind Labs: policy RAG with citations + MCP-based tool use over synthetic employee data.
 
-> Deployed app: _TBD_ (see `deployed.md`)
+> **Deployed app:** https://hr-agentic-rag-60du.onrender.com · health: https://hr-agentic-rag-60du.onrender.com/health (Render free tier, so the first request after
+> ~15 min idle takes 30-60 s while the instance wakes; see `deployed.md`)
 
 ## Setup
 ```bash
@@ -178,6 +179,8 @@ Reproduce the two demo tasks with curl (replace the host for the deployed app):
 curl -s localhost:8000/chat -H 'content-type: application/json' \
   -d '{"message": "Hi, I am EMP-1003. Can I switch to fully remote?"}' | python -m json.tool
 ```
+```
+Against the deployed app, replace `localhost:8000` with `https://hr-agentic-rag-60du.onrender.com`.
 ```bash
 # Workflow 2 — PTO request guidance (two turns share a session; the second confirms nothing here,
 # it just shows state carrying over)

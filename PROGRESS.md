@@ -160,6 +160,13 @@ Status key: ⬜ not started · 🟡 in progress · ✅ done · 🔴 behind
   run and the narrative rewritten; the gpt-oss-20b run is now the comparison. Possible follow-up
   if time allows: exclude tool *validation* errors from the escalation backstop (one test).
 
+- **11-9 (later):** Deployed. The first Blueprint sync failed with no message, a later manual
+  sync passed. Service: https://hr-agentic-rag-60du.onrender.com (the `-60du` suffix is Render's,
+  since the plain name was taken). Verified live: `/health` 200 with 8 tools over stdio and the index
+  present; cold start 42 s; index warm within ~30 s; workflow 1 answered in 21 s with the right
+  tool sequence, three resolved citations and human-review escalation. URL written into README
+  and deployed.md; main fast-forwarded to the branch.
+
 ## Handoff — what remains and how to do it without a Claude session
 
 Everything on the checklist is done except the public URL, the demo video, and the repo share.
@@ -177,7 +184,7 @@ All commands below run from the repo root on the Mac with `.venv` active and the
    ```
    Update the "Reading the results" paragraph by hand if the 120b misses differ from the 20b ones.
    Each full run needs ~150k of the 200k daily tokens, so do nothing else on that model that day.
-2. **Deploy.** Render dashboard → New → Blueprint → pick the repo (it reads `render.yaml`) → enter
+2. ~~**Deploy.**~~ — done 11-9: https://hr-agentic-rag-60du.onrender.com (remaining: the `RENDER_DEPLOY_HOOK_URL` GitHub secret, so CI can redeploy). Kept for reference: Render dashboard → New → Blueprint → pick the repo (it reads `render.yaml`) → enter
    `GROQ_API_KEY` when prompted. Copy the service's Deploy Hook URL into GitHub → Settings →
    Secrets → Actions → `RENDER_DEPLOY_HOOK_URL`. Merge `claude/sweet-gauss-3tyec6` into `main`
    (pull request or merge); the CI deploy job fires when tests pass. Put the URL in `README.md`
