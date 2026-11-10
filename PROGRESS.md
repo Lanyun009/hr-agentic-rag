@@ -184,7 +184,7 @@ All commands below run from the repo root on the Mac with `.venv` active and the
    ```
    Update the "Reading the results" paragraph by hand if the 120b misses differ from the 20b ones.
    Each full run needs ~150k of the 200k daily tokens, so do nothing else on that model that day.
-2. ~~**Deploy.**~~ — done 11-9: https://hr-agentic-rag-60du.onrender.com (remaining: the `RENDER_DEPLOY_HOOK_URL` GitHub secret, so CI can redeploy). Kept for reference: Render dashboard → New → Blueprint → pick the repo (it reads `render.yaml`) → enter
+2. ~~**Deploy.**~~ — done 11-9: https://hr-agentic-rag-60du.onrender.com; `RENDER_DEPLOY_HOOK_URL` secret set and the deploy-on-green chain verified (CI run 42739475522 → Render deploy → `/health` reported the new commit ~140 s later). Kept for reference: Render dashboard → New → Blueprint → pick the repo (it reads `render.yaml`) → enter
    `GROQ_API_KEY` when prompted. Copy the service's Deploy Hook URL into GitHub → Settings →
    Secrets → Actions → `RENDER_DEPLOY_HOOK_URL`. Merge `claude/sweet-gauss-3tyec6` into `main`
    (pull request or merge); the CI deploy job fires when tests pass. Put the URL in `README.md`

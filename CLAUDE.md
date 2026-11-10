@@ -58,7 +58,7 @@ README.md, design-and-evaluation.md, ai-tooling.md, deployed.md
 ### Deploy
 - [x] Render free tier, shareable URL, env vars documented, cold-start behavior documented — live at https://hr-agentic-rag-60du.onrender.com since 2026-11-09 (Blueprint from `render.yaml`); `/health` shows 8 tools + warm index; cold start measured at 42 s in `deployed.md`
 ### CI/CD
-- [x] GitHub Actions on push/PR: install, import/start check, tests (incl. app-start test + MCP discovery/call test); deploy only if green — `.github/workflows/ci.yml` (deploy job on main calls the Render deploy hook after the test job); green on the branch since run 3 (2026-11-05, ~90 s), after two failures caused by a numpy pin with no Python 3.11 build
+- [x] GitHub Actions on push/PR: install, import/start check, tests (incl. app-start test + MCP discovery/call test); deploy only if green — `.github/workflows/ci.yml` (deploy job on main calls the Render deploy hook after the test job); green on the branch since run 3 (2026-11-05, ~90 s), after two failures caused by a numpy pin with no Python 3.11 build; deploy-on-green verified end to end on 2026-11-09 (hook secret set, Render picked up the new commit)
 ### Evaluation
 - [x] 20–30 items: simple, multi-doc, tool-requiring, ambiguous, out-of-scope — with gold answers — `evaluation/eval_set.json`: 30 items (10 simple, 4 multi-doc, 7 tool incl. both workflows, 3 ambiguous, 3 out-of-scope, 3 action-safety) with key points, expected citations/tools/mode/escalation
 - [x] Answer quality: groundedness, citation accuracy (+ partial match) — `evaluation/metrics.py`: keypoint coverage, grounded (resolved citations, no unretrieved refs), citation accuracy with partial credit on docs and section headings
