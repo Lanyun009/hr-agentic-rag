@@ -14,7 +14,9 @@ the committed live traces and `evaluation/results/2026-11-05_gpt-oss-120b/summar
 1. **Wake the app.** Open https://hr-agentic-rag-60du.onrender.com/health in a tab. The first load
    after the free instance has slept takes 40–60 s. Reload until the JSON shows
    `"status": "ok"`, 8 tools under `mcp.tools`, and `"warm": true` under `index`.
-2. **Open these tabs, left to right:** the app UI (`/`), the health JSON (`/health`), GitHub →
+2. **Open these tabs, left to right:** the app UI (`/`), the health JSON (`/health`), the backend-flow
+   page (interactive diagram of the 8 tools and each scenario's path; `docs/architecture.md` has the same
+   diagrams for the repo), GitHub →
    `design-and-evaluation.md` scrolled to **§8 Evaluation**, GitHub → `ai-tooling.md`, GitHub →
    `.github/workflows/ci.yml` runs page (Actions tab, latest green run).
 3. **Terminal ready** with the two commands from "Scene 7" pasted but not run.
