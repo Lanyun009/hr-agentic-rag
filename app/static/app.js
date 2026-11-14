@@ -116,6 +116,14 @@
   }
 
   form.addEventListener("submit", (e) => { e.preventDefault(); const t = input.value; input.value = ""; ask(t); });
+  // A disabled submit button blocks implicit (Enter) submission silently, so say what's happening;
+  // the typed text stays in the box for when the current turn finishes.
+  input.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && busy) {
+      e.preventDefault();
+      notice("Still answering the previous message; your text is kept — press Enter again when the answer appears. (" + RATE_NOTE + ".)", 9000);
+    }
+  });
   $("confirm").addEventListener("click", () => ask("yes, go ahead"));
   $("cancel").addEventListener("click", () => ask("no, cancel that"));
   $("reset").addEventListener("click", async () => {
