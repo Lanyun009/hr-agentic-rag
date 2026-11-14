@@ -167,6 +167,15 @@ Status key: ⬜ not started · 🟡 in progress · ✅ done · 🔴 behind
   tool sequence, three resolved citations and human-review escalation. URL written into README
   and deployed.md; main fast-forwarded to the branch.
 
+- **11-14:** Demo rehearsal found workflow 2 "not responding" on the deployed app. It was
+  responding, in 53 s: two model calls waited 20–23 s each for Groq's 8k tokens/minute window
+  (`tpm left` 47), while the old UI showed a static "working…" and silently ignored clicks made
+  during a turn. UI now counts seconds, explains the rate-limit wait, disables demo buttons while
+  a turn runs, says so when a click is ignored, and notes under the answer how long the turn waited.
+  Optional `LLM_INTENT_MODEL` lets the intent call use another model's window. `docs/demo-script.md`
+  expanded (the loop explained, UI legend, per-scene "under the hood", grader Q&A, rate-limit
+  narration). Suite: 144/144.
+
 ## Handoff — what remains and how to do it without a Claude session
 
 Everything on the checklist is done except the public URL, the demo video, and the repo share.

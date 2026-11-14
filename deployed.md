@@ -5,7 +5,9 @@
   Render deploy hook. Render's own auto-deploy is off (`autoDeployTrigger: off`).
 - Env vars: `GROQ_API_KEY` (dashboard secret), `LLM_MODEL` (default `openai/gpt-oss-120b`),
   `LLM_REASONING_EFFORT=low`, `WARMUP_ON_START=1`, `SESSION_TTL_SECONDS`, optional
-  `RETRIEVAL_K`, `RETRIEVAL_SCORE_REFUSE`, `RETRIEVAL_SCORE_WEAK`, `MAX_TOOL_ROUNDS`.
+  `RETRIEVAL_K`, `RETRIEVAL_SCORE_REFUSE`, `RETRIEVAL_SCORE_WEAK`, `MAX_TOOL_ROUNDS`,
+  `LLM_INTENT_MODEL` (e.g. `openai/gpt-oss-20b`: runs the small intent call on another model's
+  per-minute window; unset = same model, which is the evaluated configuration).
 - Free-tier cold start: the instance sleeps after ~15 min idle; the first request wakes it
   (~30-60 s, during which `/health` may time out), then a background warm-up loads the ONNX
   embedding model in the MCP subprocess (~5 s). `GET /health` shows `index.warm: true` once done.

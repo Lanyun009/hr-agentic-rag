@@ -969,3 +969,18 @@ async def test_rejected_tool_call_is_retried_once_with_a_nudge():
     assert result.answer != prompts.LLM_UNAVAILABLE_ANSWER and "How many days" in result.answer
     assert prompts.TOOL_CALL_RETRY_NOTE in llm.calls[2]["messages"][-1]["content"]
     assert [u["purpose"] for u in result.trace.llm_usage] == ["intent", "tools_round_1", "tools_round_1_retry"]
+
+
+@pytest.mark.asyncio
+async def test_intent_call_can_use_a_separate_model():
+    """LLM_INTENT_MODEL: the intent JSON call goes to a second model (its own rate-limit window);
+    the tool loop stays on the main model, and the trace records which model served intent."""
+    mcp = _pto_mcp()
+    main_llm = ScriptedLLM([text_response("**Policy facts**\n- 14 days [pto-policy § 4. Requesting PTO].\n\nESCALATION: none")])
+    intent_llm = ScriptedLLM([intent_json("policy_question", search_query="PTO notice")])
+    intent_llm.model = "scripted-intent-model"
+    result = await Orchestrator(mcp, main_llm, intent_llm=intent_llm).run_turn("How much notice do I need for PTO?")
+    assert len(intent_llm.calls) == 1 and intent_llm.calls[0]["json_mode"] is True
+    assert len(main_llm.calls) == 1 and main_llm.calls[0]["json_mode"] is False
+    assert result.trace.llm_usage[0]["purpose"] == "intent" and result.trace.llm_usage[0]["model"] == "scripted-intent-model"
+    assert "model" not in result.trace.llm_usage[1]

@@ -78,12 +78,17 @@ class AgentResult:
 
 
 class Orchestrator:
-    def __init__(self, mcp: Any, llm: LLM | None = None) -> None:
+    def __init__(self, mcp: Any, llm: LLM | None = None, intent_llm: LLM | None = None) -> None:
         """`mcp` is anything with async `list_tools()` / `call_tool(name, args)` returning
         the shapes agent.mcp_client.MCPClient does (tests pass a fake). `llm` defaults to
-        the Groq wrapper; tests pass a scripted fake."""
+        the Groq wrapper; tests pass a scripted fake. `intent_llm` optionally serves only the
+        intent-classification call (default: LLM_INTENT_MODEL if set, else the same model)."""
         self.mcp = mcp
         self.llm: LLM = llm or GroqLLM()
+        # None means "use whatever self.llm is at call time" (tests swap self.llm between turns).
+        self._intent_llm: LLM | None = intent_llm
+        if intent_llm is None and llm is None and config.LLM_INTENT_MODEL and config.LLM_INTENT_MODEL != config.LLM_MODEL:
+            self._intent_llm = GroqLLM(model=config.LLM_INTENT_MODEL)
         self._tools: list[dict[str, Any]] | None = None
         self._groq_tools: list[dict[str, Any]] = []
         self._employee_tools: set[str] = set()
@@ -251,8 +256,9 @@ class Orchestrator:
                 ),
             }
         )
-        resp = self.llm.chat(messages, tools=None, json_mode=True)
-        self._record_llm(trace, "intent", resp)
+        intent_llm = self._intent_llm or self.llm
+        resp = intent_llm.chat(messages, tools=None, json_mode=True)
+        self._record_llm(trace, "intent", resp, model=getattr(intent_llm, "model", None) if intent_llm is not self.llm else None)
         parsed: dict[str, Any] = {}
         if resp.ok:
             parsed = _parse_json_object(resp.content)
@@ -533,13 +539,15 @@ class Orchestrator:
         return None
 
     @staticmethod
-    def _record_llm(trace: Trace, purpose: str, resp: LLMResponse) -> None:
+    def _record_llm(trace: Trace, purpose: str, resp: LLMResponse, model: str | None = None) -> None:
         trace.llm_calls += 1
         entry: dict[str, Any] = {
             "purpose": purpose,
             "latency_ms": resp.latency_ms,
             "finish_reason": resp.finish_reason,
         }
+        if model:
+            entry["model"] = model
         for key in ("prompt_tokens", "completion_tokens", "total_tokens"):
             if key in resp.usage:
                 entry[key] = resp.usage[key]

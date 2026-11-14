@@ -21,6 +21,11 @@ LLM_MODEL: str = os.getenv("LLM_MODEL", "openai/gpt-oss-120b")
 # latency. Unset here means: "low" for gpt-oss models (the live runs showed ~25-110 s turns at
 # the provider default), nothing sent for other models (which may reject the parameter).
 LLM_REASONING_EFFORT: str = os.getenv("LLM_REASONING_EFFORT", "").strip()
+# Optional: run the small intent-classification call on a different Groq model. Groq's free-tier
+# per-minute token window is per model, so pointing this at e.g. openai/gpt-oss-20b keeps ~800
+# tokens per turn out of the main model's 8k/min window (one fewer rate-limit wait per turn in
+# demos). Unset = same model as LLM_MODEL (the evaluated configuration).
+LLM_INTENT_MODEL: str = os.getenv("LLM_INTENT_MODEL", "").strip()
 LLM_TEMPERATURE: float = float(os.getenv("LLM_TEMPERATURE", "0"))
 # On Groq, a reasoning model's thinking tokens count toward this cap; 1024 truncated one live
 # workflow-2 answer mid-sentence, so the default is 2048.

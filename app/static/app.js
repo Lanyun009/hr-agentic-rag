@@ -6,6 +6,18 @@
   const send = $("send"), pending = $("pending"), pendingText = $("pending-text");
   let sessionId = null, busy = false;
 
+  const RATE_NOTE = "the free-tier model allows 8,000 tokens per minute and a turn uses 4–5 model calls, so a turn can wait up to a minute for the window; the model itself answers in a few seconds";
+  let noticeTimer = null;
+  function notice(text, ms = 6000) {
+    const n = $("notice");
+    n.textContent = text; n.style.display = "block";
+    clearTimeout(noticeTimer); noticeTimer = setTimeout(() => { n.style.display = "none"; }, ms);
+  }
+  function setBusy(on) {
+    busy = on; send.disabled = on;
+    document.querySelectorAll("#demos button").forEach((b) => { b.disabled = on; });
+  }
+
   const escapeHtml = (s) => String(s).replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
   // Tiny markdown: **bold**, bullets, numbered lists, line breaks. Enough for the answer format.
   const render = (text) => escapeHtml(text)
@@ -71,10 +83,17 @@
   }
 
   async function ask(text) {
-    if (busy || !text.trim()) return;
-    busy = true; send.disabled = true;
+    if (!text.trim()) return;
+    if (busy) { notice("Still working on the previous message — " + RATE_NOTE + "."); return; }
+    setBusy(true);
     add("user", escapeHtml(text));
-    const thinking = add("assistant", '<span class="muted">working… (first request after a cold start can take ~20 s)</span>');
+    const thinking = add("assistant", '<span class="muted">working… 0 s</span>');
+    const started = Date.now();
+    const ticker = setInterval(() => {
+      const secs = Math.round((Date.now() - started) / 1000);
+      const why = secs >= 8 ? ` — waiting on the free-tier rate limit (${RATE_NOTE.split(";")[0]})` : (secs >= 3 ? " — first request after a cold start can take ~20 s" : "");
+      thinking.innerHTML = `<span class="muted">working… ${secs} s${escapeHtml(why)}</span>`;
+    }, 1000);
     try {
       const body = { message: text, session_id: sessionId };
       if (emp.value.trim()) body.employee_id = emp.value.trim();
@@ -83,13 +102,16 @@
       if (!r.ok) throw new Error(data.detail ? JSON.stringify(data.detail) : r.statusText);
       sessionId = data.session_id;
       const esc = data.trace.escalation.decision;
-      thinking.innerHTML = `<span class="badge esc-${esc}">${esc.replace(/_/g, " ")}</span><span class="badge">${data.trace.mode}</span><br>` + render(data.answer) + renderCitations(data.citations);
+      const waited = (data.trace.llm_usage || []).filter((u) => u.latency_ms >= 10000).reduce((a, u) => a + u.latency_ms, 0);
+      const waitNote = waited ? `<div class="muted" style="margin-top:8px">⏱ this turn spent ~${Math.round(waited / 1000)} s waiting for the free-tier rate-limit window (see the llm calls line in the trace); the model's own time was a few seconds.</div>` : "";
+      thinking.innerHTML = `<span class="badge esc-${esc}">${esc.replace(/_/g, " ")}</span><span class="badge">${data.trace.mode}</span><br>` + render(data.answer) + renderCitations(data.citations) + waitNote;
       renderTrace(data.trace);
       showPending(data.pending_action);
     } catch (e) {
       thinking.innerHTML = `<span style="color:#cf222e">Request failed: ${escapeHtml(e.message)}</span>`;
     } finally {
-      busy = false; send.disabled = false; input.focus();
+      clearInterval(ticker);
+      setBusy(false); input.focus();
     }
   }
 
