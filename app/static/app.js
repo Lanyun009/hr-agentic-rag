@@ -126,15 +126,21 @@
   });
   $("confirm").addEventListener("click", () => ask("yes, go ahead"));
   $("cancel").addEventListener("click", () => ask("no, cancel that"));
-  $("reset").addEventListener("click", async () => {
-    if (sessionId) await fetch(`/chat/${sessionId}`, { method: "DELETE" }).catch(() => {});
+  // Reset is synchronous on purpose: the UI and sessionId are cleared immediately, and the
+  // server-side DELETE is fire-and-forget housekeeping (the server also expires idle sessions).
+  // Awaiting the DELETE before clearing raced with runDemo: the first demo message was posted,
+  // then the late clear wiped its "working…" bubble, so its answer never appeared.
+  function resetConversation() {
+    const old = sessionId;
     sessionId = null; messages.innerHTML = ""; showPending(null);
     add("assistant", "New conversation started.");
     $("trace").textContent = "Send a message to see the trace."; $("trace").classList.add("muted");
-  });
+    if (old) fetch(`/chat/${old}`, { method: "DELETE" }).catch(() => {});
+  }
+  $("reset").addEventListener("click", resetConversation);
 
   async function runDemo(msgs) {
-    $("reset").click();
+    resetConversation();
     for (const m of msgs) { await ask(m); }
   }
 
