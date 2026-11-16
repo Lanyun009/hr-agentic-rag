@@ -1,7 +1,8 @@
 # Demo script — Northwind Labs HR Assistant (7–10 minutes)
 
-> **Recording?** Read from `docs/demo-teleprompter.md` (or its interactive Demo Teleprompter page): the same
-> demo as 26 timed beats, planned at 9:12, with the exact words, clicks and fallbacks. This file explains
+> **Recording?** Read from `docs/demo-script-paragraphs.md` (the script as paragraphs) or
+> `docs/demo-teleprompter.md` (the same script as 26 timed beats, planned at 9:12, with fallbacks); the
+> interactive Demo Teleprompter page shows either view with a running clock. This file explains
 > what each scene shows and why, and lists likely grader questions.
 
 Deployed app: **https://hr-agentic-rag-60du.onrender.com** · health: `/health` · repo: `Lanyun009/hr-agentic-rag`
