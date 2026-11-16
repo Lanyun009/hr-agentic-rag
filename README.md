@@ -51,6 +51,9 @@ cp .env.example .env   # add GROQ_API_KEY
 - `retrieve.py` — top-k cosine search, with an optional `doc_id` filter; returns
   `doc_id`/`title`/`section`/`snippet`/`score` for each hit, ready for citations.
 
+## Backend
+https://claude.ai/artifact/2BSShUpFLwm8NUVpYg6Ay1#ticket
+
 Run `python -m rag.ingest --dry-run` to see per-document chunk counts without downloading
 the embedding model or writing an index (useful for quickly checking corpus changes).
 
@@ -61,7 +64,7 @@ Built on the `mcp` Python SDK; the installed version resolved to 2.x, where `Fas
 renamed `MCPServer` (CLAUDE.md names FastMCP — same decorator-based pattern, newer class
 name; see `mcp_server/server.py`'s docstring).
 
-| Tool | Kind | Purpose |
+| Tool | Kind | Purpose | 
 |---|---|---|
 | `search_policy_documents` | RAG | Semantic search over the policy corpus |
 | `get_policy_section` | RAG | Exact lookup of a known doc/section, in document order |
@@ -245,4 +248,4 @@ entry point, `python -m rag.ingest`, then `pytest` (unit tests, the app-start te
 MCP subprocess, MCP tool discovery/call over stdio). The ONNX model bundle is cached between runs.
 
 ## Team
-_TBD (solo or group of up to 3)._
+solo 
