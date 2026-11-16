@@ -20,7 +20,7 @@ Terminal commands (paste before recording):
 curl -s https://hr-agentic-rag-60du.onrender.com/health | python3 -m json.tool | head -25
 ```
 ```bash
-curl -s https://hr-agentic-rag-60du.onrender.com/chat -H 'content-type: application/json' -d '{"message": "How many weeks of paid parental leave do primary caregivers get?"}' | python3 -m json.tool | head -40
+curl -s https://hr-agentic-rag-60du.onrender.com/chat -H 'content-type: application/json' -d '{"message": "How many weeks of paid parental leave do primary caregivers get?"}' | python3 -m json.tool --no-ensure-ascii | head -40
 ```
 
 ## Script
