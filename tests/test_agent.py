@@ -984,3 +984,43 @@ async def test_intent_call_can_use_a_separate_model():
     assert len(main_llm.calls) == 1 and main_llm.calls[0]["json_mode"] is False
     assert result.trace.llm_usage[0]["purpose"] == "intent" and result.trace.llm_usage[0]["model"] == "scripted-intent-model"
     assert "model" not in result.trace.llm_usage[1]
+
+
+class _SlowScriptedLLM(ScriptedLLM):
+    """A ScriptedLLM whose every call blocks like a real synchronous Groq request (or its
+    rate-limit retry sleep)."""
+
+    def chat(self, *args, **kwargs):
+        import time
+
+        time.sleep(0.4)
+        return super().chat(*args, **kwargs)
+
+
+@pytest.mark.asyncio
+async def test_slow_llm_calls_do_not_block_the_event_loop():
+    # Regression (2026-11-15 live demo): the synchronous Groq client ran on the event loop, so a
+    # turn waiting on the free-tier rate limit froze the single uvicorn worker. /health stopped
+    # answering, Render restarted the instance mid-request, and the browser got an empty body.
+    # LLM calls must run off-loop so other coroutines (e.g. /health) keep being served.
+    import asyncio
+
+    llm = _SlowScriptedLLM([intent_json("policy_question"), text_response("PTO carries over. [pto-policy § 3. Accrual Cap and Carryover]\n\nESCALATION: none")])
+    orchestrator = Orchestrator(InProcessMCP(search_score=0.6, search_passages=PTO_PASSAGES), llm)
+
+    beats = 0
+
+    async def heartbeat():
+        nonlocal beats
+        while True:
+            await asyncio.sleep(0.05)
+            beats += 1
+
+    hb = asyncio.create_task(heartbeat())
+    try:
+        result = await orchestrator.run_turn("How much PTO carries over?")
+    finally:
+        hb.cancel()
+    assert result.answer
+    # Two LLM calls x 0.4 s = ~0.8 s of blocking work; an unblocked loop ticks ~16 times.
+    assert beats >= 8, f"event loop starved during LLM calls (heartbeats={beats})"

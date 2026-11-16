@@ -25,6 +25,7 @@ Design (see design-and-evaluation.md for the longer version):
 """
 from __future__ import annotations
 
+import asyncio
 import json
 import re
 import time
@@ -257,7 +258,7 @@ class Orchestrator:
             }
         )
         intent_llm = self._intent_llm or self.llm
-        resp = intent_llm.chat(messages, tools=None, json_mode=True)
+        resp = await asyncio.to_thread(intent_llm.chat, messages, tools=None, json_mode=True)
         self._record_llm(trace, "intent", resp, model=getattr(intent_llm, "model", None) if intent_llm is not self.llm else None)
         parsed: dict[str, Any] = {}
         if resp.ok:
@@ -373,11 +374,11 @@ class Orchestrator:
         seen_calls: dict[str, dict[str, Any]] = {}
         for round_no in range(config.MAX_TOOL_ROUNDS):
             choice = force_tool if (round_no == 0 and force_tool) else None
-            resp: LLMResponse = self.llm.chat(messages, tools=offered_tools or None, tool_choice=choice)
+            resp: LLMResponse = await asyncio.to_thread(self.llm.chat, messages, tools=offered_tools or None, tool_choice=choice)
             self._record_llm(trace, f"tools_round_{round_no + 1}" + ("_forced" if choice else ""), resp)
             if not resp.ok and choice:
                 trace.guardrail("action_tool_force_rejected")
-                resp = self.llm.chat(messages, tools=offered_tools or None)
+                resp = await asyncio.to_thread(self.llm.chat, messages, tools=offered_tools or None)
                 self._record_llm(trace, f"tools_round_{round_no + 1}", resp)
             if not resp.ok and _is_tool_call_parse_error(resp.error):
                 # Live eval: the model wrote `"requested_pto_days": ?` and the provider rejected the
@@ -385,7 +386,7 @@ class Orchestrator:
                 # once and retry instead of answering "model unavailable".
                 trace.guardrail("tool_call_parse_retry")
                 messages.append({"role": "user", "content": prompts.TOOL_CALL_RETRY_NOTE})
-                resp = self.llm.chat(messages, tools=offered_tools or None)
+                resp = await asyncio.to_thread(self.llm.chat, messages, tools=offered_tools or None)
                 self._record_llm(trace, f"tools_round_{round_no + 1}_retry", resp)
             if not resp.ok:
                 return "", f"llm_error: {resp.error}"
@@ -422,7 +423,7 @@ class Orchestrator:
 
         # Final synthesis with tools withheld so the model must answer.
         messages.append({"role": "user", "content": prompts.synthesis_instruction("Do not request more tools.")})
-        resp = self.llm.chat(messages, tools=None)
+        resp = await asyncio.to_thread(self.llm.chat, messages, tools=None)
         self._record_llm(trace, "synthesis", resp)
         if not resp.ok:
             return "", f"llm_error: {resp.error}"
